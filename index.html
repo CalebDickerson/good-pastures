@@ -1,98 +1,525 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Farm Shift Management</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Good Pastures Crew</title>
 <style>
-  /* Mobile-first base settings */
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background-color: #f4f5f7; /* Very light grey to make the white card pop */
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 100vh;
-    padding: 20px;
-    box-sizing: border-box;
-  }
+:root{
+  --bg:#f3f4f6;--card:#fff;--ink:#18181b;--muted:#6b7280;--line:#e5e7eb;
+  --green:#166534;--green-bg:#dcfce7;--amber:#92400e;--amber-bg:#fef3c7;
+  --red:#991b1b;--red-bg:#fee2e2;--blue:#1e40af;--blue-bg:#dbeafe;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:-apple-system,system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;font-size:15px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:540px;margin:0 auto;padding:12px 12px 96px}
+.card{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.04);padding:16px;margin-bottom:12px}
+h1{font-size:20px;margin:0}
+h2{font-size:17px;margin:0 0 4px}
+h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.row{display:flex;align-items:center;gap:8px}
+.between{justify-content:space-between}
+.grow{flex:1}
+.btn{border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:10px;padding:11px 14px;font-weight:600;font-size:14px}
+.btn.light{background:#fff;color:var(--ink);border-color:#d1d5db}
+.btn.green{background:var(--green);border-color:var(--green)}
+.btn.red{background:#fff;color:var(--red);border-color:#fca5a5}
+.btn.sm{padding:7px 11px;font-size:13px;border-radius:8px}
+.btn.block{width:100%}
+.link{background:none;border:none;padding:4px;color:var(--muted);font-size:14px}
+label.f{display:block;font-size:13px;font-weight:600;color:#374151;margin:12px 0 5px}
+input[type=text],input[type=date],input[type=time],input[type=number],select,textarea{width:100%;padding:10px 11px;border:1px solid #d1d5db;border-radius:9px;background:#fff}
+textarea{resize:vertical;min-height:60px}
 
-  /* The main container acting as the app screen */
-  .app-container {
-    background: white;
-    padding: 40px 24px;
-    border-radius: 16px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-    width: 100%;
-    max-width: 400px; /* Keeps it phone-sized even on larger screens */
-    text-align: center;
-  }
+/* header */
+.top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.top img{width:40px;height:40px;border-radius:9px;object-fit:cover}
+.top .who{font-size:13px;color:var(--muted)}
 
-  /* Placeholder for your farm logo */
-  .logo-container {
-    width: 120px;
-    height: 120px;
-    background: linear-gradient(135deg, #e6e9f0 0%, #eef1f5 100%);
-    border-radius: 20px;
-    margin: 0 auto 32px auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #6c757d;
-    font-weight: bold;
-    font-size: 14px;
-  }
+/* chips */
+.st{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.st.approved{background:var(--green-bg);color:var(--green)}
+.st.pending{background:var(--amber-bg);color:var(--amber)}
+.st.denied{background:var(--red-bg);color:var(--red)}
+.st.working{background:var(--blue-bg);color:var(--blue)}
+.st.boss{background:#ede9fe;color:#5b21b6}
 
-  /* Shared button styles */
-  .btn {
-    display: block;
-    width: 100%;
-    padding: 16px;
-    margin-bottom: 16px;
-    border-radius: 8px;
-    font-size: 16px;
-    font-weight: 600;
-    cursor: pointer;
-    text-decoration: none;
-    transition: all 0.2s ease;
-    box-sizing: border-box;
-  }
+/* calendar */
+.calhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.calhead .title{font-weight:700;font-size:17px}
+.navbtns{display:flex;gap:6px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.dow{text-align:center;font-size:11px;font-weight:700;color:var(--muted);padding-bottom:2px}
+.day{min-height:68px;border:1px solid var(--line);background:#fafafa;border-radius:9px;padding:4px 3px;display:flex;flex-direction:column;align-items:stretch;gap:2px;text-align:left}
+.day.blank{visibility:hidden}
+.day .dn{font-size:13px;font-weight:700;padding-left:2px}
+.day .t{font-size:10px;line-height:1.25;font-weight:600;border-radius:4px;padding:1px 3px;white-space:nowrap;overflow:hidden}
+.day .t.on{color:var(--blue)}
+.day .t.off{background:var(--green-bg);color:var(--green)}
+.day .t.req{background:var(--amber-bg);color:var(--amber)}
+.day.today .dn{background:var(--ink);color:#fff;border-radius:6px;padding:0 5px;align-self:flex-start}
+.day.sel{border:2px solid var(--ink);background:#fff}
+.day.short{border-color:#f87171;background:#fff5f5}
+.day .t.short{color:var(--red)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--muted);margin-top:10px}
+.legend b{font-weight:700}
 
-  /* Dark button style (from your screenshot) */
-  .btn-primary {
-    background-color: #1a1b1e;
-    color: white;
-    border: none;
-  }
+/* lists */
+.item{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:none}
+.item .name{font-weight:600}
+.warn{background:var(--red-bg);color:var(--red);border-radius:9px;padding:9px 11px;font-size:13px;font-weight:600;margin-top:8px}
+.note{background:var(--amber-bg);color:var(--amber);border-radius:9px;padding:9px 11px;font-size:13px;margin-top:8px}
+.req{border:1px solid var(--line);border-radius:11px;padding:12px;margin-top:10px}
+.req .actions{display:flex;gap:8px;margin-top:10px}
+.req .actions .btn{flex:1}
+.seg{display:flex;border:1px solid #d1d5db;border-radius:9px;overflow:hidden}
+.seg button{flex:1;border:none;background:#fff;padding:9px;font-weight:600;font-size:14px}
+.seg button.on{background:var(--ink);color:#fff}
 
-  .btn-primary:hover {
-    background-color: #2c2e33;
-  }
+/* week editor */
+.wk{display:grid;grid-template-columns:66px 1fr;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.wk:first-of-type{border-top:none}
+.wk .times{display:flex;align-items:center;gap:6px}
+.wk>div{min-width:0}
+.wk .times input{padding:8px 6px;min-width:0;flex:1;font-size:14px}
+.wk .times input::-webkit-calendar-picker-indicator{display:none}
+.wk .off{color:var(--muted);font-size:14px}
+.tog{display:flex;align-items:center;gap:8px;font-weight:600}
+.tog input{width:20px;height:20px;accent-color:var(--ink)}
 
-  /* Outlined button style (from your screenshot) */
-  .btn-secondary {
-    background-color: transparent;
-    color: #1a1b1e;
-    border: 1px solid #d1d5db;
-  }
+/* bottom nav */
+.nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.nav .in{max-width:540px;margin:0 auto;display:flex}
+.nav button{flex:1;border:none;background:none;padding:8px 2px;font-size:13px;font-weight:600;color:var(--muted);border-radius:9px;position:relative}
+.nav button.on{color:var(--ink);background:#f3f4f6}
+.badge{display:inline-block;vertical-align:1px;margin-left:5px;background:#dc2626;color:#fff;border-radius:999px;font-size:10px;min-width:17px;height:17px;line-height:17px;padding:0 4px}
 
-  .btn-secondary:hover {
-    background-color: #f9fafb;
-  }
+/* login */
+.login{max-width:340px;margin:8vh auto 0;text-align:center}
+.login img{width:110px;height:110px;border-radius:16px;object-fit:cover}
+.dots{display:flex;justify-content:center;gap:14px;margin:18px 0 8px}
+.dots span{width:15px;height:15px;border-radius:50%;border:2px solid var(--ink)}
+.dots span.f{background:var(--ink)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.pad button{height:58px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:22px;font-weight:600}
+.pad button:active{background:#f3f4f6}
+.err{color:var(--red);font-weight:600;min-height:20px;font-size:14px}
+.shake{animation:sh .35s}
+@keyframes sh{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.demo{margin-top:22px;font-size:12px;color:var(--muted);line-height:1.6}
 </style>
 </head>
 <body>
-<div class="app-container">
-  <div class="logo-container" style="background: none;">
-    <img src="Good Pastures.png" alt="Good Pastures Logo" style="width: 100%; height: 100%; object-fit: contain; border-radius: 12px;">
+<div id="app"></div>
+<script>
+/* ============================================================
+   DATA: shared Supabase database. Codes are checked on the
+   server; the browser never sees anyone else's code unless
+   the signed-in person is a boss.
+   ============================================================ */
+const SUPABASE_URL = 'https://iwonrycaphumksdikkqn.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_zfYODaSaAMwATKxZysl1sw_QatZSrAC';
+let PIN = localStorage.getItem('gp-pin');
+
+async function api(fn, args = {}, pin = PIN){
+  let res;
+  try {
+    res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+      method:'POST',
+      headers:{apikey:SUPABASE_KEY, 'Content-Type':'application/json'},
+      body:JSON.stringify({p_pin:pin, ...args})
+    });
+  } catch(e){ throw new Error('Can’t reach the server. Check your signal and try again.'); }
+  const data = await res.json().catch(() => ({}));
+  if(!res.ok) throw new Error(data.message || 'Something went wrong. Try again.');
+  if(data.error==='bad_code'){ const e = new Error('That code isn’t on the crew list'); e.badCode = true; throw e; }
+  if(data.error) throw new Error(data.error);
+  S = {crew:data.crew, schedule:data.schedule, requests:data.requests, settings:data.settings};
+  me = data.me;
+  return data;
+}
+/* run an action, redraw, and show any error as a toast */
+let busy = false;
+async function act(fn, args, okMsg){
+  if(busy) return null;
+  busy = true;
+  try { const d = await api(fn, args); render(); if(okMsg) toast(typeof okMsg==='function' ? okMsg(d) : okMsg); return d; }
+  catch(e){ if(e.badCode) signOut('Your code changed or was removed. Ask your boss for your code.'); else toast(e.message, true); return null; }
+  finally { busy = false; }
+}
+
+const LOGO = 'Good%20Pastures.png';
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const WEEK_ORDER = [1,2,3,4,5,6,0];
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+/* ---------- date helpers (local dates only, no timezone drift) ---------- */
+const pad2 = n => String(n).padStart(2,'0');
+const ds = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const addDays = (s,n) => { const d = parse(s); d.setDate(d.getDate()+n); return ds(d); };
+const todayStr = () => ds(new Date());
+const eachDay = (a,b) => { const out=[]; for(let d=a; d<=b; d=addDays(d,1)) out.push(d); return out; };
+const fmtD = s => parse(s).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+const fmtLong = s => parse(s).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+const fmtStamp = iso => new Date(iso).toLocaleDateString('en-US',{month:'short',day:'numeric'}) + ', ' + new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+function fmtTime(t){ let [h,m] = t.split(':').map(Number); const ap = h>=12?'PM':'AM'; h = h%12||12; return m ? `${h}:${pad2(m)} ${ap}` : `${h} ${ap}`; }
+const fmtRange = r => r.start===r.end ? fmtD(r.start) : `${fmtD(r.start)} – ${fmtD(r.end)}`;
+const fmtWhen = r => r.allDay ? 'Full day' : `${fmtTime(r.from)} – ${fmtTime(r.to)}`;
+const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2,10);
+
+/* ---------- app state ---------- */
+let S, me = null, view = 'calendar';
+let calY, calM, selDate = todayStr();
+let denyingId = null, showForm = false, partial = false, weekFor = null, histFilter = 'all', pinBuf = '', pinErr = '';
+
+const crewById = id => S.crew.find(c => c.id===id);
+const activeCrew = () => S.crew.filter(c => c.active);
+
+/* who is working / off / pending on a given date */
+function dayInfo(d){
+  const dow = parse(d).getDay();
+  const reqs = S.requests.filter(r => d>=r.start && d<=r.end);
+  const working=[], off=[], pending=[], notSched=[];
+  for(const c of activeCrew()){
+    const shift = (S.schedule[c.id]||{})[dow];
+    const mine = reqs.filter(r => r.crewId===c.id);
+    const appr = mine.find(r => r.status==='approved' && r.allDay);
+    const apprPart = mine.find(r => r.status==='approved' && !r.allDay);
+    mine.filter(r => r.status==='pending').forEach(r => pending.push({c,r}));
+    if(appr){ off.push({c,r:appr,shift}); continue; }
+    if(shift) working.push({c,shift,part:apprPart});
+    else notSched.push(c);
+  }
+  const normally = working.length + off.filter(o => o.shift).length;
+  return {working, off, pending, notSched, short: normally>0 && working.length < S.settings.minCrew};
+}
+
+/* days that would drop below the minimum if this request is approved */
+function approvalImpact(r){
+  if(!r.allDay) return [];
+  const hits=[];
+  for(const d of eachDay(r.start, r.end)){
+    const info = dayInfo(d);
+    if(info.working.some(w => w.c.id===r.crewId)){
+      const after = info.working.length - 1;
+      if(after < S.settings.minCrew) hits.push({d, after});
+    }
+  }
+  return hits;
+}
+function othersOff(r){
+  const names = new Set();
+  for(const d of eachDay(r.start, r.end)){
+    const info = dayInfo(d);
+    info.off.forEach(o => o.c.id!==r.crewId && names.add(o.c.name));
+    info.pending.forEach(p => p.c.id!==r.crewId && names.add(p.c.name + ' (pending)'));
+  }
+  return [...names];
+}
+
+/* ============================================================ RENDER */
+function render(){
+  const app = document.getElementById('app');
+  if(!me){ app.innerHTML = loginView(); return; }
+  const pendingCount = S.requests.filter(r => r.status==='pending').length;
+  const unseen = S.requests.filter(r => r.crewId===me.id && r.status!=='pending' && !r.seen).length;
+  const reqBadge = me.boss ? pendingCount : unseen;
+  const body = {calendar:calendarView, requests:requestsView, week:weekView, crew:crewView}[view]();
+  app.innerHTML = `
+    <div class="wrap">
+      <div class="top">
+        <img src="${LOGO}" alt="Good Pastures">
+        <div class="grow"><h1>Good Pastures Crew</h1><div class="who">Signed in as <b>${esc(me.name)}</b>${me.boss?' · Boss':''}</div></div>
+        <button class="link" onclick="signOut()">Sign out</button>
+      </div>
+      ${body}
+    </div>
+    <nav class="nav"><div class="in">
+      ${navBtn('calendar','Calendar')}
+      ${navBtn('requests','Time Off', reqBadge)}
+      ${navBtn('week','Schedule')}
+      ${me.boss ? navBtn('crew','Crew') : ''}
+    </div></nav>`;
+}
+const navBtn = (v,label,badge) => `<button class="${view===v?'on':''}" onclick="go('${v}')">${label}${badge?`<span class="badge">${badge}</span>`:''}</button>`;
+
+/* ---------- login ---------- */
+function loginView(){
+  const keys = [1,2,3,4,5,6,7,8,9,'',0,'⌫'];
+  return `<div class="wrap"><div class="login card">
+    <img src="${LOGO}" alt="Good Pastures">
+    <h2 style="margin-top:12px">Enter your 4-digit code</h2>
+    <div class="dots ${pinErr?'shake':''}">${[0,1,2,3].map(i=>`<span class="${i<pinBuf.length?'f':''}"></span>`).join('')}</div>
+    <div class="err">${esc(pinErr)}</div>
+    <div class="pad">${keys.map(k => k==='' ? '<span></span>' : `<button onclick="pinKey('${k}')" aria-label="${k==='⌫'?'Delete':k}">${k}</button>`).join('')}</div>
+    <div class="demo">Don’t know your code? Ask your boss.</div>
+  </div></div>`;
+}
+async function pinKey(k){
+  if(busy) return;
+  pinErr = '';
+  if(k==='⌫') pinBuf = pinBuf.slice(0,-1);
+  else if(pinBuf.length<4) pinBuf += k;
+  render();
+  if(pinBuf.length===4){
+    const tryPin = pinBuf; busy = true;
+    try { await api('get_state', {}, tryPin); PIN = tryPin; localStorage.setItem('gp-pin', PIN); view = 'calendar'; goToday(); }
+    catch(e){ pinErr = e.message; }
+    finally { busy = false; pinBuf = ''; render(); }
+  }
+}
+function signOut(msg){ me = null; S = null; PIN = null; localStorage.removeItem('gp-pin'); pinErr = typeof msg==='string' ? msg : ''; render(); }
+
+/* ---------- calendar ---------- */
+function calendarView(){
+  const first = new Date(calY, calM, 1), days = new Date(calY, calM+1, 0).getDate();
+  const t = todayStr();
+  let cells = DOW.map(d => `<div class="dow">${d}</div>`).join('');
+  for(let i=0;i<first.getDay();i++) cells += `<div class="day blank"></div>`;
+  for(let n=1;n<=days;n++){
+    const d = ds(new Date(calY, calM, n)), info = dayInfo(d);
+    const cls = ['day', d===t?'today':'', d===selDate?'sel':'', info.short?'short':''].join(' ');
+    cells += `<button class="${cls}" onclick="pickDay('${d}')" aria-label="${fmtLong(d)}: ${info.working.length} working, ${info.off.length} off, ${info.pending.length} pending${info.short?', short-staffed':''}">
+      <span class="dn">${n}</span>
+      ${info.working.length||info.off.length ? `<span class="t on ${info.short?'short':''}">${info.short?'⚠ ':''}${info.working.length} on</span>`:''}
+      ${info.off.length ? `<span class="t off">${info.off.length} off</span>`:''}
+      ${info.pending.length ? `<span class="t req">${info.pending.length} req</span>`:''}
+    </button>`;
+  }
+  return `${updatesBanner()}
+  <div class="card">
+    <div class="calhead">
+      <div class="title">${MONTHS[calM]} ${calY}</div>
+      <div class="navbtns">
+        <button class="btn light sm" onclick="moveMonth(-1)" aria-label="Previous month">‹</button>
+        <button class="btn light sm" onclick="goToday()">Today</button>
+        <button class="btn light sm" onclick="moveMonth(1)" aria-label="Next month">›</button>
+      </div>
+    </div>
+    <div class="grid">${cells}</div>
+    <div class="legend"><span><b style="color:var(--blue)">on</b> = working</span><span><b style="color:var(--green)">off</b> = approved time off</span><span><b style="color:var(--amber)">req</b> = waiting for approval</span><span><b style="color:var(--red)">⚠</b> = short-staffed</span></div>
   </div>
+  ${dayPanel(selDate)}`;
+}
+function dayPanel(d){
+  const info = dayInfo(d);
+  const list = (arr, fn) => arr.length ? arr.map(fn).join('') : `<div class="muted small">Nobody</div>`;
+  return `<div class="card">
+    <h2>${fmtLong(d)}</h2>
+    <div class="muted small">${info.working.length} working · ${info.off.length} off · ${info.pending.length} pending</div>
+    ${info.short ? `<div class="warn">⚠ Short-staffed: ${info.working.length} working, the minimum is ${S.settings.minCrew}.</div>`:''}
+    <h3>Working</h3>
+    ${list(info.working, w => `<div class="item"><div><div class="name">${esc(w.c.name)}</div>${w.part?`<div class="small" style="color:var(--green)">Approved off ${fmtTime(w.part.from)} – ${fmtTime(w.part.to)}</div>`:''}</div><span class="st working">${fmtTime(w.shift.start)} – ${fmtTime(w.shift.end)}</span></div>`)}
+    ${info.off.length ? `<h3>Off</h3>` + info.off.map(o => `<div class="item"><div><div class="name">${esc(o.c.name)}</div>${o.r.note?`<div class="small muted">${esc(o.r.note)}</div>`:''}</div><span class="st approved">Approved off</span></div>`).join('') : ''}
+    ${info.pending.length ? `<h3>Waiting for approval</h3>` + info.pending.map(p => requestCard(p.r, {showName:true, compact:true})).join('') : ''}
+    ${info.notSched.length ? `<h3>Not scheduled</h3><div class="small muted">${info.notSched.map(c=>esc(c.name)).join(', ')}</div>`:''}
+  </div>`;
+}
+function updatesBanner(){
+  if(me.boss){
+    const n = S.requests.filter(r => r.status==='pending').length;
+    return n ? `<div class="card row between"><div><b>${n} time off request${n>1?'s':''}</b> waiting for you</div><button class="btn sm" onclick="go('requests')">Review</button></div>` : '';
+  }
+  const unseen = S.requests.filter(r => r.crewId===me.id && r.status!=='pending' && !r.seen);
+  if(!unseen.length) return '';
+  return `<div class="card"><h2>Updates on your time off</h2>
+    ${unseen.map(r => `<div class="item"><div><div class="name">${fmtRange(r)}</div><div class="small muted">${fmtWhen(r)}</div>${r.reason?`<div class="small" style="margin-top:4px">“${esc(r.reason)}” — ${esc(r.decidedBy)}</div>`:''}</div><span class="st ${r.status}">${r.status==='approved'?'Approved':'Denied'}</span></div>`).join('')}
+    <button class="btn block" style="margin-top:10px" onclick="markSeen()">Got it</button></div>`;
+}
 
-  <a href="time-off.html" class="btn btn-primary">Time Off</a>
-  <a href="shift-pickup.html" class="btn btn-secondary">Shift Pickup</a>
-  <a href="crew-calendar.html" class="btn btn-primary" style="margin-top: 16px;">Crew Calendar</a>
-</div>
+/* ---------- requests ---------- */
+function requestCard(r, {showName=false, compact=false}={}){
+  const c = crewById(r.crewId);
+  const isBossPending = me.boss && r.status==='pending';
+  const impact = isBossPending ? approvalImpact(r) : [];
+  const others = isBossPending && !compact ? othersOff(r) : [];
+  const label = {pending:'Pending', approved:'Approved', denied:'Denied'}[r.status];
+  let trail = `Requested ${fmtStamp(r.submittedAt)}`;
+  if(r.decidedAt) trail += ` · ${label} by ${esc(r.decidedBy)} ${fmtStamp(r.decidedAt)}`;
+  return `<div class="req">
+    <div class="row between">
+      <div><div class="name">${showName?esc(c?c.name:'(removed)')+' · ':''}${fmtRange(r)}</div><div class="small muted">${fmtWhen(r)}</div></div>
+      <span class="st ${r.status}">${label}</span>
+    </div>
+    ${r.note?`<div class="small" style="margin-top:6px">“${esc(r.note)}”</div>`:''}
+    ${r.status==='denied'&&r.reason?`<div class="small" style="margin-top:6px;color:var(--red)"><b>Reason:</b> ${esc(r.reason)}</div>`:''}
+    ${impact.map(h => `<div class="warn">⚠ Approving leaves ${h.after} working on ${fmtD(h.d)} (minimum ${S.settings.minCrew})</div>`).join('')}
+    ${others.length?`<div class="note">Also off around then: ${others.map(esc).join(', ')}</div>`:''}
+    <div class="small muted" style="margin-top:6px">${trail}</div>
+    ${isBossPending ? (denyingId===r.id ? `
+      <label class="f">Reason (optional)</label>
+      <input type="text" id="denyReason" placeholder="e.g. Market day, need everyone">
+      <div class="actions"><button class="btn light" onclick="denyingId=null;render()">Back</button><button class="btn red" onclick="decide('${r.id}','denied')">Deny request</button></div>`
+      : `<div class="actions"><button class="btn green" onclick="decide('${r.id}','approved')">Approve</button><button class="btn red" onclick="denyingId='${r.id}';render()">Deny</button></div>`) : ''}
+    ${!me.boss && r.crewId===me.id && r.status==='pending' ? `<div class="actions"><button class="btn light" onclick="cancelReq('${r.id}')">Cancel request</button></div>`:''}
+  </div>`;
+}
+function requestsView(){
+  const byDate = (a,b) => a.start<b.start?-1:1;
+  const mine = S.requests.filter(r => r.crewId===me.id).sort(byDate);
+  let html = '';
+  if(me.boss){
+    const pend = S.requests.filter(r => r.status==='pending').sort(byDate);
+    html += `<div class="card"><h2>Waiting for you (${pend.length})</h2>
+      ${pend.length ? pend.map(r => requestCard(r,{showName:true})).join('') : `<div class="muted small" style="margin-top:6px">All caught up.</div>`}</div>`;
+  }
+  html += `<div class="card">
+    <div class="row between"><h2>${me.boss?'Your':'My'} time off</h2>${showForm?'':`<button class="btn sm" onclick="openForm()">+ Request</button>`}</div>
+    ${showForm ? requestForm() : ''}
+    ${mine.length ? mine.map(r => requestCard(r)).join('') : (showForm?'':`<div class="muted small" style="margin-top:6px">No requests yet.</div>`)}
+  </div>`;
+  if(me.boss){
+    const hist = S.requests.filter(r => r.status!=='pending' && (histFilter==='all'||r.crewId===histFilter)).sort((a,b)=>a.decidedAt<b.decidedAt?1:-1);
+    html += `<div class="card"><div class="row between"><h2>History</h2>
+      <select style="width:auto" onchange="histFilter=this.value;render()">
+        <option value="all">Everyone</option>
+        ${S.crew.map(c=>`<option value="${c.id}" ${histFilter===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}
+      </select></div>
+      ${hist.length ? hist.map(r => requestCard(r,{showName:true})).join('') : `<div class="muted small" style="margin-top:6px">Nothing yet.</div>`}</div>`;
+  }
+  return html;
+}
+function requestForm(){
+  return `<div class="req">
+    <label class="f">First day</label><input type="date" id="rqStart" value="${selDate>=todayStr()?selDate:todayStr()}" min="${todayStr()}">
+    <label class="f">Last day <span class="muted">(leave blank for one day)</span></label><input type="date" id="rqEnd" min="${todayStr()}">
+    <label class="f">How much of the day?</label>
+    <div class="seg"><button id="segFull" class="${partial?'':'on'}" onclick="setPartial(false)">Full day</button><button id="segPart" class="${partial?'on':''}" onclick="setPartial(true)">Part of the day</button></div>
+    <div id="partTimes" style="display:${partial?'block':'none'}">
+      <div class="row" style="margin-top:10px"><div class="grow"><label class="f" style="margin-top:0">Off from</label><input type="time" id="rqFrom" value="13:00"></div><div class="grow"><label class="f" style="margin-top:0">Until</label><input type="time" id="rqTo" value="17:00"></div></div>
+    </div>
+    <label class="f">Note <span class="muted">(optional)</span></label><textarea id="rqNote" placeholder="e.g. Class moved to the afternoon"></textarea>
+    <div class="err" id="rqErr" style="margin-top:8px"></div>
+    <div class="actions"><button class="btn light" onclick="showForm=false;render()">Cancel</button><button class="btn" onclick="submitReq()">Send request</button></div>
+  </div>`;
+}
+function setPartial(p){ partial=p; document.getElementById('segFull').classList.toggle('on',!p); document.getElementById('segPart').classList.toggle('on',p); document.getElementById('partTimes').style.display = p?'block':'none'; }
+function openForm(){ showForm=true; partial=false; render(); }
+async function submitReq(){
+  const v = id => document.getElementById(id).value;
+  const start = v('rqStart'), end = v('rqEnd') || start, err = document.getElementById('rqErr');
+  if(!start) return err.textContent = 'Pick the first day.';
+  if(end < start) return err.textContent = 'The last day is before the first day.';
+  if(partial && !(v('rqFrom') < v('rqTo'))) return err.textContent = 'The "until" time must be after the "from" time.';
+  showForm = false;
+  const ok = await act('submit_request', {p_start:start, p_end:end, p_all_day:!partial, p_from:partial?v('rqFrom'):null, p_to:partial?v('rqTo'):null, p_note:v('rqNote')}, 'Request sent');
+  if(!ok){ showForm = true; }
+}
+async function decide(id, status){
+  const el = document.getElementById('denyReason');
+  const reason = status==='denied' && el ? el.value : '';
+  denyingId = null;
+  await act('decide_request', {p_id:id, p_status:status, p_reason:reason}, status==='approved' ? 'Approved' : 'Denied');
+}
+async function cancelReq(id){ if(!confirm('Cancel this request?')) return; await act('cancel_request', {p_id:id}, 'Request cancelled'); }
+async function markSeen(){ await act('mark_seen'); }
 
+/* ---------- weekly schedule ---------- */
+function weekView(){
+  const who = crewById(weekFor||me.id) || me;
+  const sch = S.schedule[who.id] || {};
+  return `<div class="card">
+    <h2>${who.id===me.id?'My regular week':esc(who.name)+'’s regular week'}</h2>
+    <div class="muted small">The days and hours ${who.id===me.id?'you':esc(who.name)} usually work. Update it any time ${who.id===me.id?'your':'their'} schedule changes. For one-off days, request time off instead.</div>
+    ${me.boss ? `<label class="f">Editing</label><select onchange="weekFor=this.value;render()">${activeCrew().map(c=>`<option value="${c.id}" ${c.id===who.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`:''}
+    <div style="margin-top:12px">
+    ${WEEK_ORDER.map(d => { const s = sch[d]; return `<div class="wk">
+      <label class="tog"><input type="checkbox" id="wkOn${d}" ${s?'checked':''} onchange="document.getElementById('wkT${d}').style.display=this.checked?'flex':'none';document.getElementById('wkO${d}').style.display=this.checked?'none':'block'">${DOW[d]}</label>
+      <div><div class="times" id="wkT${d}" style="display:${s?'flex':'none'}"><input type="time" id="wkS${d}" value="${s?s.start:'08:00'}"><span class="muted">to</span><input type="time" id="wkE${d}" value="${s?s.end:'16:00'}"></div>
+      <div class="off" id="wkO${d}" style="display:${s?'none':'block'}">Off</div></div>
+    </div>`; }).join('')}
+    </div>
+    <div class="err" id="wkErr"></div>
+    <button class="btn block" onclick="saveWeek('${who.id}')">Save schedule</button>
+  </div>`;
+}
+async function saveWeek(id){
+  const out = {};
+  for(const d of WEEK_ORDER){
+    if(!document.getElementById('wkOn'+d).checked) continue;
+    const start = document.getElementById('wkS'+d).value, end = document.getElementById('wkE'+d).value;
+    if(!(start<end)) return document.getElementById('wkErr').textContent = `${DOW[d]}: the end time must be after the start time.`;
+    out[d] = {start,end};
+  }
+  await act('save_schedule', {p_crew_id:id, p_schedule:out}, 'Schedule saved');
+}
+
+/* ---------- crew (boss only) ---------- */
+function crewView(){
+  return `<div class="card">
+    <h2>Crew</h2><div class="muted small">Each person signs in with their own code. Only people marked Boss can approve time off.</div>
+    <div style="margin-top:8px">
+    ${activeCrew().map(c => `<div class="item"><div><div class="name">${esc(c.name)} ${c.boss?'<span class="st boss">Boss</span>':''}</div><div class="small muted">Code ${c.pin}</div></div>
+      <div class="row"><button class="btn light sm" onclick="newCode('${c.id}')">New code</button>${c.id!==me.id?`<button class="btn red sm" onclick="removeCrew('${c.id}')">Remove</button>`:''}</div></div>`).join('')}
+    </div>
+  </div>
+  <div class="card">
+    <h2>Add someone</h2>
+    <label class="f">Name</label><input type="text" id="ncName" placeholder="First name">
+    <label class="f">Their 4-digit code</label><input type="text" id="ncPin" inputmode="numeric" maxlength="4" value="${freshPin()}">
+    <label class="tog" style="margin-top:12px"><input type="checkbox" id="ncBoss"> Can approve time off (boss)</label>
+    <div class="err" id="ncErr" style="margin-top:8px"></div>
+    <button class="btn block" onclick="addCrew()">Add to crew</button>
+  </div>
+  <div class="card">
+    <h2>Staffing</h2>
+    <label class="f">Minimum crew per day</label>
+    <div class="row"><input type="number" id="minCrew" min="0" max="50" value="${S.settings.minCrew}" style="width:90px"><button class="btn light" onclick="saveMin()">Save</button></div>
+    <div class="muted small" style="margin-top:6px">Days below this are marked ⚠ on the calendar, and you’ll get a warning before approving time off that would cause it.</div>
+  </div>`;
+}
+function freshPin(){ let p; do { p = String(Math.floor(1000+Math.random()*9000)); } while(S.crew.some(c => c.pin===p)); return p; }
+async function addCrew(){
+  const name = document.getElementById('ncName').value.trim(), pin = document.getElementById('ncPin').value.trim(), err = document.getElementById('ncErr');
+  if(!name) return err.textContent = 'Enter a name.';
+  if(!/^\d{4}$/.test(pin)) return err.textContent = 'The code must be exactly 4 digits.';
+  await act('add_crew', {p_name:name, p_new_pin:pin, p_boss:document.getElementById('ncBoss').checked}, `${name} added, code ${pin}`);
+}
+async function removeCrew(id){
+  const c = crewById(id);
+  if(!confirm(`Remove ${c.name} from the crew? Their code will stop working. Past requests stay in the history.`)) return;
+  await act('remove_crew', {p_id:id}, `${c.name} removed`);
+}
+async function newCode(id){ const c = crewById(id); if(!confirm(`Give ${c.name} a new code? Their old one will stop working.`)) return; await act('new_code', {p_id:id}, d => `${c.name}’s new code is ${d.newCode}`); }
+async function saveMin(){ await act('set_min_crew', {p_min:parseInt(document.getElementById('minCrew').value)||0}, 'Saved'); }
+
+/* ---------- navigation ---------- */
+function go(v){ view=v; showForm=false; denyingId=null; render(); window.scrollTo(0,0); }
+function pickDay(d){ selDate=d; render(); }
+function moveMonth(n){ calM+=n; if(calM<0){calM=11;calY--;} if(calM>11){calM=0;calY++;} render(); }
+function goToday(){ const t=new Date(); calY=t.getFullYear(); calM=t.getMonth(); selDate=todayStr(); render(); }
+function toast(msg, isErr){
+  const el = document.createElement('div');
+  el.textContent = msg;
+  el.style.cssText = `position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:${isErr?'#b91c1c':'#18181b'};color:#fff;padding:10px 16px;max-width:90vw;text-align:center;border-radius:10px;font-weight:600;font-size:14px;z-index:9`;
+  document.body.appendChild(el); setTimeout(() => el.remove(), isErr?4000:2200);
+}
+
+/* ---------- start ---------- */
+async function refresh(){
+  if(!me || busy || showForm || denyingId || view==='week' || view==='crew') return;
+  try { await api('get_state'); render(); } catch(e){ if(e.badCode) signOut('Your code changed or was removed. Ask your boss for your code.'); }
+}
+document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible') refresh(); });
+setInterval(refresh, 60000);
+
+(async () => {
+  const t = new Date(); calY = t.getFullYear(); calM = t.getMonth();
+  if(PIN){
+    document.getElementById('app').innerHTML = '<div class="wrap"><div class="card login"><img src="'+LOGO+'" alt=""><p class="muted">Loading…</p></div></div>';
+    try { await api('get_state'); }
+    catch(e){ if(e.badCode) { PIN = null; localStorage.removeItem('gp-pin'); } else pinErr = e.message; me = null; }
+  }
+  render();
+})();
+</script>
 </body>
 </html>
