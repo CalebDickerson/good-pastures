@@ -396,7 +396,7 @@ function requestForm(){
     <div id="partTimes" style="display:${partial?'block':'none'}">
       <div class="row" style="margin-top:10px"><div class="grow"><label class="f" style="margin-top:0">Off from</label><input type="time" id="rqFrom" value="13:00"></div><div class="grow"><label class="f" style="margin-top:0">Until</label><input type="time" id="rqTo" value="17:00"></div></div>
     </div>
-    <label class="f">Note <span class="muted">(optional)</span></label><textarea id="rqNote" placeholder="e.g. Class moved to the afternoon"></textarea>
+    <label class="f">Reason <span class="muted">(optional, only you and the boss can see this)</span></label><textarea id="rqNote" placeholder="e.g. Class moved to the afternoon"></textarea>
     <div class="err" id="rqErr" style="margin-top:8px"></div>
     <div class="actions"><button class="btn light" onclick="showForm=false;render()">Cancel</button><button class="btn" onclick="submitReq()">Send request</button></div>
   </div>`;
