@@ -260,7 +260,7 @@ function loginView(){
     <div class="dots ${pinErr?'shake':''}">${[0,1,2,3].map(i=>`<span class="${i<pinBuf.length?'f':''}"></span>`).join('')}</div>
     <div class="err">${esc(pinErr)}</div>
     <div class="pad">${keys.map(k => k==='' ? '<span></span>' : `<button onclick="pinKey('${k}')" aria-label="${k==='⌫'?'Delete':k}">${k}</button>`).join('')}</div>
-    <div class="demo">Don’t know your code? Ask your boss.</div>
+    <div class="demo">Ten bucks says McKinley forgot her code.</div>
   </div></div>`;
 }
 async function pinKey(k){
@@ -320,7 +320,7 @@ function dayPanel(d){
     ${list(info.working, w => `<div class="item"><div><div class="name">${esc(w.c.name)}</div>${w.part?`<div class="small" style="color:var(--green)">Approved off ${fmtTime(w.part.from)} – ${fmtTime(w.part.to)}</div>`:''}</div><span class="st working">${fmtTime(w.shift.start)} – ${fmtTime(w.shift.end)}</span></div>`)}
     ${info.off.length ? `<h3>Off</h3>` + info.off.map(o => `<div class="item"><div><div class="name">${esc(o.c.name)}</div>${o.r.note?`<div class="small muted">${esc(o.r.note)}</div>`:''}</div><span class="st approved">Approved off</span></div>`).join('') : ''}
     ${info.pending.length ? `<h3>Waiting for approval</h3>` + info.pending.map(p => requestCard(p.r, {showName:true, compact:true})).join('') : ''}
-    ${info.notSched.length ? `<h3>Not scheduled</h3><div class="small muted">${info.notSched.map(c=>esc(c.name)).join(', ')}</div>`:''}
+    ${info.notSched.length ? `<h3>Not working</h3><div class="small muted">${info.notSched.map(c=>esc(c.name)).join(', ')}</div>`:''}
   </div>`;
 }
 function updatesBanner(){
