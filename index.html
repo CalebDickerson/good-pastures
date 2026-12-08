@@ -178,7 +178,7 @@ const uid = () => Math.random().toString(36).slice(2,10);
 /* ---------- app state ---------- */
 let S, me = null, view = 'calendar';
 let calY, calM, selDate = todayStr();
-let editingCode = null;
+let editingCode = null, showAllUpcoming = false;
 let denyingId = null, showForm = false, partial = false, weekFor = null, histFilter = 'all', pinBuf = '', pinErr = '';
 
 const crewById = id => S.crew.find(c => c.id===id);
@@ -367,6 +367,7 @@ function requestsView(){
   const byDate = (a,b) => a.start<b.start?-1:1;
   const mine = S.requests.filter(r => r.crewId===me.id).sort(byDate);
   let html = '';
+  if(me.boss) html += upcomingCard();
   if(me.boss){
     const pend = S.requests.filter(r => r.status==='pending').sort(byDate);
     html += `<div class="card"><h2>Waiting for you (${pend.length})</h2>
@@ -422,6 +423,22 @@ async function decide(id, status){
 }
 async function cancelReq(id){ if(!confirm('Cancel this request?')) return; await act('cancel_request', {p_id:id}, 'Request cancelled'); }
 async function markSeen(){ await act('mark_seen'); }
+
+function upcomingCard(){
+  const t = todayStr();
+  const list = S.requests.filter(r => r.end>=t && (r.status==='approved' || r.status==='pending'))
+    .sort((a,b) => a.start<b.start ? -1 : a.start>b.start ? 1 : (crewById(a.crewId)?.name||'').localeCompare(crewById(b.crewId)?.name||''));
+  const shown = showAllUpcoming ? list : list.slice(0,10);
+  return `<div class="card"><h2>Upcoming time off</h2>
+    <div class="muted small">Who’s off next, soonest first.</div>
+    ${list.length ? shown.map(r => `<div class="item"><div>
+        <div class="name">${r.start<t ? 'Now – '+fmtD(r.end).replace(/^\w+, /,'') : fmtRange(r)}</div>
+        <div class="small">${esc(crewById(r.crewId)?.name||'(removed)')} <span class="muted">· ${fmtWhen(r)}</span></div>
+      </div><span class="st ${r.status}">${r.status==='approved'?'Approved':'Pending'}</span></div>`).join('')
+      : `<div class="muted small" style="margin-top:6px">Nobody has time off coming up.</div>`}
+    ${list.length>10 ? `<button class="btn light sm block" style="margin-top:8px" onclick="showAllUpcoming=!showAllUpcoming;render()">${showAllUpcoming?'Show less':`Show all ${list.length}`}</button>`:''}
+  </div>`;
+}
 
 /* ---------- weekly schedule ---------- */
 function weekView(){
