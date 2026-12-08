@@ -178,6 +178,7 @@ const uid = () => Math.random().toString(36).slice(2,10);
 /* ---------- app state ---------- */
 let S, me = null, view = 'calendar';
 let calY, calM, selDate = todayStr();
+let editingCode = null;
 let denyingId = null, showForm = false, partial = false, weekFor = null, histFilter = 'all', pinBuf = '', pinErr = '';
 
 const crewById = id => S.crew.find(c => c.id===id);
@@ -457,8 +458,13 @@ function crewView(){
   return `<div class="card">
     <h2>Crew</h2><div class="muted small">Each person signs in with their own code. Only people marked Boss can approve time off.</div>
     <div style="margin-top:8px">
-    ${activeCrew().map(c => `<div class="item"><div><div class="name">${esc(c.name)} ${c.boss?'<span class="st boss">Boss</span>':''}</div><div class="small muted">Code ${c.pin}</div></div>
-      <div class="row"><button class="btn light sm" onclick="newCode('${c.id}')">New code</button>${c.id!==me.id?`<button class="btn red sm" onclick="removeCrew('${c.id}')">Remove</button>`:''}</div></div>`).join('')}
+    ${activeCrew().map(c => editingCode===c.id ? `<div class="item" style="display:block">
+      <div class="name">${esc(c.name)}’s code</div>
+      <div class="row" style="margin-top:8px"><input type="text" id="codeInput" inputmode="numeric" maxlength="4" value="${c.pin}" style="width:90px;font-size:18px;letter-spacing:.15em;text-align:center"><button class="btn light sm" onclick="document.getElementById('codeInput').value=freshPin()">Random</button></div>
+      <div class="err" id="codeErr" style="margin-top:6px"></div>
+      <div class="row"><button class="btn light sm grow" onclick="editingCode=null;render()">Cancel</button><button class="btn sm grow" onclick="saveCode('${c.id}')">Save code</button></div>
+    </div>` : `<div class="item"><div><div class="name">${esc(c.name)} ${c.boss?'<span class="st boss">Boss</span>':''}</div><div class="small muted">Code ${c.pin}</div></div>
+      <div class="row"><button class="btn light sm" onclick="editingCode='${c.id}';render();document.getElementById('codeInput').select()">Change code</button>${c.id!==me.id?`<button class="btn red sm" onclick="removeCrew('${c.id}')">Remove</button>`:''}</div></div>`).join('')}
     </div>
   </div>
   <div class="card">
@@ -488,11 +494,19 @@ async function removeCrew(id){
   if(!confirm(`Remove ${c.name} from the crew? Their code will stop working. Past requests stay in the history.`)) return;
   await act('remove_crew', {p_id:id}, `${c.name} removed`);
 }
-async function newCode(id){ const c = crewById(id); if(!confirm(`Give ${c.name} a new code? Their old one will stop working.`)) return; await act('new_code', {p_id:id}, d => `${c.name}’s new code is ${d.newCode}`); }
+async function saveCode(id){
+  const c = crewById(id), code = document.getElementById('codeInput').value.trim(), err = document.getElementById('codeErr');
+  if(!/^\d{4}$/.test(code)) return err.textContent = 'The code must be exactly 4 digits.';
+  if(code===c.pin){ editingCode = null; return render(); }
+  if(activeCrew().some(x => x.id!==id && x.pin===code)) return err.textContent = 'Someone else already has that code.';
+  const isMe = id===me.id;
+  const d = await act('set_code', {p_id:id, p_new_pin:code}, `${c.name}’s code is now ${code}`);
+  if(d){ editingCode = null; if(isMe){ PIN = code; localStorage.setItem('gp-pin', code); } render(); }
+}
 async function saveMin(){ await act('set_min_crew', {p_min:parseInt(document.getElementById('minCrew').value)||0}, 'Saved'); }
 
 /* ---------- navigation ---------- */
-function go(v){ view=v; showForm=false; denyingId=null; render(); window.scrollTo(0,0); }
+function go(v){ view=v; showForm=false; denyingId=null; editingCode=null; render(); window.scrollTo(0,0); }
 function pickDay(d){ selDate=d; render(); }
 function moveMonth(n){ calM+=n; if(calM<0){calM=11;calY--;} if(calM>11){calM=0;calY++;} render(); }
 function goToday(){ const t=new Date(); calY=t.getFullYear(); calM=t.getMonth(); selDate=todayStr(); render(); }
@@ -505,7 +519,7 @@ function toast(msg, isErr){
 
 /* ---------- start ---------- */
 async function refresh(){
-  if(!me || busy || showForm || denyingId || view==='week' || view==='crew') return;
+  if(!me || busy || showForm || denyingId || editingCode || view==='week' || view==='crew') return;
   try { await api('get_state'); render(); } catch(e){ if(e.badCode) signOut('Your code changed or was removed. Ask your boss for your code.'); }
 }
 document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible') refresh(); });
