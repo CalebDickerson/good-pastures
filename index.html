@@ -125,6 +125,14 @@ textarea{resize:vertical;min-height:60px}
 .err{color:var(--red);font-weight:600;min-height:20px;font-size:14px}
 .shake{animation:sh .35s}
 @keyframes sh{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.st.sick{background:#fde6d6;color:#9a4214}
+.day .t.sick{background:#fde6d6;color:#9a4214}
+.day .t.hol{background:var(--sky-200);color:var(--sky-700);}
+.day.holiday{background:var(--sky-100);border-color:var(--sky-300)}
+.day.holiday.sel{border-color:var(--sky-500)}
+.holbox{background:var(--sky-100);border:1px solid var(--sky-300);color:var(--sky-700);border-radius:11px;padding:11px 12px;margin-top:10px;font-size:14px}
+.holbox .btn{margin-top:9px}
+.tag{font-size:12px;font-weight:600;color:var(--sky-700)}
 .demo{margin-top:22px;font-size:12px;color:var(--muted);line-height:1.6}
 </style>
 </head>
@@ -153,7 +161,7 @@ async function api(fn, args = {}, pin = PIN){
   if(!res.ok) throw new Error(data.message || 'Something went wrong. Try again.');
   if(data.error==='bad_code'){ const e = new Error('That code isn’t on the crew list'); e.badCode = true; throw e; }
   if(data.error) throw new Error(data.error);
-  S = {crew:data.crew, schedule:data.schedule, requests:data.requests, settings:data.settings};
+  S = {crew:data.crew, schedule:data.schedule, requests:data.requests, settings:data.settings, extraDays:data.extraDays||[], holidays:data.holidays||[]};
   me = data.me;
   return data;
 }
@@ -191,29 +199,38 @@ const uid = () => Math.random().toString(36).slice(2,10);
 /* ---------- app state ---------- */
 let S, me = null, view = 'calendar';
 let calY, calM, selDate = todayStr();
-let editingCode = null, showAllUpcoming = false;
+let editingCode = null, showAllUpcoming = false, showSick = false, sickDay = 'today';
 let denyingId = null, showForm = false, partial = false, weekFor = null, histFilter = 'all', pinBuf = '', pinErr = '';
 
 const crewById = id => S.crew.find(c => c.id===id);
 const activeCrew = () => S.crew.filter(c => c.active);
 
 /* who is working / off / pending on a given date */
+const holidayOn = d => (S.holidays||[]).find(h => h.day===d);
 function dayInfo(d){
   const dow = parse(d).getDay();
+  const hol = holidayOn(d);
   const reqs = S.requests.filter(r => d>=r.start && d<=r.end);
+  const extras = (S.extraDays||[]).filter(e => e.day===d);
   const working=[], off=[], pending=[], notSched=[];
   for(const c of activeCrew()){
-    const shift = (S.schedule[c.id]||{})[dow];
+    const extra = extras.find(e => e.crewId===c.id);
+    // holidays cancel the regular week; extra days and holiday coverage still count
+    let shift = extra ? {start:extra.start, end:extra.end} : (hol ? null : (S.schedule[c.id]||{})[dow]);
+    const covering = !!(hol && hol.coveredBy===c.id);
     const mine = reqs.filter(r => r.crewId===c.id);
-    const appr = mine.find(r => r.status==='approved' && r.allDay);
-    const apprPart = mine.find(r => r.status==='approved' && !r.allDay);
+    const sick = mine.find(r => r.kind==='sick');
+    const appr = sick || mine.find(r => r.status==='approved' && r.allDay);
+    const apprPart = mine.find(r => r.status==='approved' && !r.allDay && r.kind!=='sick');
     mine.filter(r => r.status==='pending').forEach(r => pending.push({c,r}));
-    if(appr){ off.push({c,r:appr,shift}); continue; }
-    if(shift) working.push({c,shift,part:apprPart});
+    if(appr){ off.push({c, r:appr, shift, sick:!!sick}); continue; }
+    if(shift || covering) working.push({c, shift, part:apprPart, tag: covering ? 'Covering the holiday' : extra ? 'Extra day' : ''});
     else notSched.push(c);
   }
   const normally = working.length + off.filter(o => o.shift).length;
-  return {working, off, pending, notSched, short: normally>0 && working.length < S.settings.minCrew};
+  return {working, off, pending, notSched, holiday:hol,
+    offCount: off.filter(o => !o.sick).length, sickCount: off.filter(o => o.sick).length,
+    short: !hol && normally>0 && working.length < S.settings.minCrew};
 }
 
 /* days that would drop below the minimum if this request is approved */
@@ -222,6 +239,7 @@ function approvalImpact(r){
   const hits=[];
   for(const d of eachDay(r.start, r.end)){
     const info = dayInfo(d);
+    if(info.holiday) continue;
     if(info.working.some(w => w.c.id===r.crewId)){
       const after = info.working.length - 1;
       if(after < S.settings.minCrew) hits.push({d, after});
@@ -300,11 +318,15 @@ function calendarView(){
   for(let i=0;i<first.getDay();i++) cells += `<div class="day blank"></div>`;
   for(let n=1;n<=days;n++){
     const d = ds(new Date(calY, calM, n)), info = dayInfo(d);
-    const cls = ['day', d===t?'today':'', d===selDate?'sel':'', info.short?'short':''].join(' ');
-    cells += `<button class="${cls}" onclick="pickDay('${d}')" aria-label="${fmtLong(d)}: ${info.working.length} working, ${info.off.length} off, ${info.pending.length} pending${info.short?', short-staffed':''}">
-      <span class="dn">${n}${info.short?'<span class="wm" aria-hidden="true">⚠</span>':''}</span>
-      ${info.working.length||info.off.length ? `<span class="t on ${info.short?'short':''}">${info.working.length} on</span>`:''}
-      ${info.off.length ? `<span class="t off">${info.off.length} off</span>`:''}
+    const h = info.holiday;
+    const cls = ['day', d===t?'today':'', d===selDate?'sel':'', info.short?'short':'', h?'holiday':''].join(' ');
+    cells += `<button class="${cls}" onclick="pickDay('${d}')" aria-label="${fmtLong(d)}: ${info.working.length} working, ${info.off.length} off, ${info.pending.length} pending${info.short?', short-staffed':''}${h?', holiday: '+esc(h.name)+(h.coveredBy?'':', needs someone to cover'):''}">
+      <span class="dn">${n}${info.short||(h&&!h.coveredBy&&d>=t)?'<span class="wm" aria-hidden="true">⚠</span>':''}</span>
+      ${h ? `<span class="t hol">Hol.</span>` : ''}
+      ${h ? (h.coveredBy ? `<span class="t on">${info.working.length} on</span>` : `<span class="t short">needs 1</span>`)
+          : (info.working.length||info.off.length ? `<span class="t on ${info.short?'short':''}">${info.working.length} on</span>`:'')}
+      ${info.offCount ? `<span class="t off">${info.offCount} off</span>`:''}
+      ${info.sickCount ? `<span class="t sick">${info.sickCount} sick</span>`:''}
       ${info.pending.length ? `<span class="t req">${info.pending.length} req</span>`:''}
     </button>`;
   }
@@ -319,7 +341,7 @@ function calendarView(){
       </div>
     </div>
     <div class="grid">${cells}</div>
-    <div class="legend"><span><b style="color:var(--blue)">on</b> = working</span><span><b style="color:var(--green)">off</b> = approved time off</span><span><b style="color:var(--amber)">req</b> = waiting for approval</span><span><b style="color:var(--red)">⚠</b> = short-staffed</span></div>
+    <div class="legend"><span><b style="color:var(--blue)">on</b> = working</span><span><b style="color:var(--green)">off</b> = approved time off</span><span><b style="color:var(--amber)">req</b> = waiting for approval</span><span><b style="color:#9a4214">sick</b> = home sick</span><span><b style="color:var(--sky-700)">Hol.</b> = farm holiday</span><span><b style="color:var(--red)">⚠</b> = short-staffed</span></div>
   </div>
   ${dayPanel(selDate)}`;
 }
@@ -328,26 +350,50 @@ function dayPanel(d){
   const list = (arr, fn) => arr.length ? arr.map(fn).join('') : `<div class="muted small">Nobody</div>`;
   return `<div class="card">
     <h2>${fmtLong(d)}</h2>
-    <div class="muted small">${info.working.length} working · ${info.off.length} off · ${info.pending.length} pending</div>
+    <div class="muted small">${info.working.length} working · ${info.offCount} off${info.sickCount?` · ${info.sickCount} sick`:''} · ${info.pending.length} pending</div>
+    ${info.holiday ? holidayBox(info.holiday) : ''}
     ${info.short ? `<div class="warn">⚠ Short-staffed: ${info.working.length} working, the minimum is ${S.settings.minCrew}.</div>`:''}
     <h3>Working</h3>
-    ${list(info.working, w => `<div class="item"><div><div class="name">${esc(w.c.name)}</div>${w.part?`<div class="small" style="color:var(--green)">Approved off ${fmtTime(w.part.from)} – ${fmtTime(w.part.to)}</div>`:''}</div><span class="st working">${fmtTime(w.shift.start)} – ${fmtTime(w.shift.end)}</span></div>`)}
-    ${info.off.length ? `<h3>Off</h3>` + info.off.map(o => `<div class="item"><div><div class="name">${esc(o.c.name)}</div>${o.r.note?`<div class="small muted">${esc(o.r.note)}</div>`:''}</div><span class="st approved">Approved off</span></div>`).join('') : ''}
+    ${list(info.working, w => `<div class="item"><div><div class="name">${esc(w.c.name)}</div>${w.tag?`<div class="tag">${w.tag}</div>`:''}${w.part?`<div class="small" style="color:var(--green)">Approved off ${fmtTime(w.part.from)} – ${fmtTime(w.part.to)}</div>`:''}</div>${w.shift?`<span class="st working">${fmtTime(w.shift.start)} – ${fmtTime(w.shift.end)}</span>`:`<span class="st working">Farm basics</span>`}</div>`)}
+    ${info.off.length ? `<h3>Off</h3>` + info.off.map(o => `<div class="item"><div><div class="name">${esc(o.c.name)}</div>${o.r.note?`<div class="small muted">${esc(o.r.note)}</div>`:''}</div>${o.sick?'<span class="st sick">Home sick</span>':'<span class="st approved">Approved off</span>'}</div>`).join('') : ''}
     ${info.pending.length ? `<h3>Waiting for approval</h3>` + info.pending.map(p => requestCard(p.r, {showName:true, compact:true})).join('') : ''}
     ${info.notSched.length ? `<h3>Not working</h3><div class="small muted">${info.notSched.map(c=>esc(c.name)).join(', ')}</div>`:''}
   </div>`;
 }
+function holidayBox(h){
+  const who = h.coveredBy ? crewById(h.coveredBy) : null;
+  const future = h.day >= todayStr();
+  let btn = '';
+  if(future){
+    if(!h.coveredBy) btn = `<button class="btn sm" onclick="coverHoliday('${h.id}',true)">I’ll cover it</button>`;
+    else if(h.coveredBy===me.id) btn = `<button class="btn light sm" onclick="coverHoliday('${h.id}',false)">I can’t cover it anymore</button>`;
+    else if(me.boss) btn = `<button class="btn light sm" onclick="coverHoliday('${h.id}',false)">Clear ${esc(who?who.name:'')}</button>`;
+  }
+  return `<div class="holbox"><b>${esc(h.name)}</b>: farm holiday, regular schedules are off.
+    <div class="small" style="margin-top:4px">${who ? `Covering greenhouse &amp; farm basics: <b>${esc(who.name)}</b>` : `<b>⚠ Nobody is covering greenhouse &amp; farm basics yet.</b>`}</div>${btn}</div>`;
+}
+async function coverHoliday(id, on){ await act('cover_holiday', {p_id:id, p_cover:on}, on ? 'Thanks for covering!' : 'Removed'); }
 function updatesBanner(){
+  const t = todayStr(), tm = addDays(t,1), parts = [];
+  // next holiday (within 3 weeks) that nobody has signed up to cover
+  const h = (S.holidays||[]).find(h => h.day>=t && h.day<=addDays(t,21) && !h.coveredBy);
+  if(h) parts.push(`<div class="card"><div class="row between"><div><b>${esc(h.name)}</b> (${fmtD(h.day)}) still needs someone for greenhouse &amp; farm basics.</div></div>
+    <div class="row" style="margin-top:10px"><button class="btn sm" onclick="coverHoliday('${h.id}',true)">I’ll cover it</button><button class="btn light sm" onclick="pickDay('${h.day}');goMonthOf('${h.day}')">See the day</button></div></div>`);
   if(me.boss){
+    const sickNames = d => S.requests.filter(r => r.kind==='sick' && r.start===d).map(r => esc(crewById(r.crewId)?.name||'')).join(', ');
+    const st = sickNames(t), sm = sickNames(tm);
+    if(st || sm) parts.push(`<div class="card"><b>Home sick</b><div class="small" style="margin-top:4px">${st?`Today: ${st}`:''}${st&&sm?'<br>':''}${sm?`Tomorrow: ${sm}`:''}</div></div>`);
     const n = S.requests.filter(r => r.status==='pending').length;
-    return n ? `<div class="card row between"><div><b>${n} time off request${n>1?'s':''}</b> waiting for you</div><button class="btn sm" onclick="go('requests')">Review</button></div>` : '';
+    if(n) parts.push(`<div class="card row between"><div><b>${n} time off request${n>1?'s':''}</b> waiting for you</div><button class="btn sm" onclick="go('requests')">Review</button></div>`);
+    return parts.join('');
   }
   const unseen = S.requests.filter(r => r.crewId===me.id && r.status!=='pending' && !r.seen);
-  if(!unseen.length) return '';
-  return `<div class="card"><h2>Updates on your time off</h2>
+  if(unseen.length) parts.push(`<div class="card"><h2>Updates on your time off</h2>
     ${unseen.map(r => `<div class="item"><div><div class="name">${fmtRange(r)}</div><div class="small muted">${fmtWhen(r)}</div>${r.reason?`<div class="small" style="margin-top:4px">“${esc(r.reason)}” — ${esc(r.decidedBy)}</div>`:''}</div><span class="st ${r.status}">${r.status==='approved'?'Approved':'Denied'}</span></div>`).join('')}
-    <button class="btn block" style="margin-top:10px" onclick="markSeen()">Got it</button></div>`;
+    <button class="btn block" style="margin-top:10px" onclick="markSeen()">Got it</button></div>`);
+  return parts.join('');
 }
+function goMonthOf(d){ const x = parse(d); calY = x.getFullYear(); calM = x.getMonth(); selDate = d; render(); }
 
 /* ---------- requests ---------- */
 function requestCard(r, {showName=false, compact=false}={}){
@@ -355,13 +401,14 @@ function requestCard(r, {showName=false, compact=false}={}){
   const isBossPending = me.boss && r.status==='pending';
   const impact = isBossPending ? approvalImpact(r) : [];
   const others = isBossPending && !compact ? othersOff(r) : [];
-  const label = {pending:'Pending', approved:'Approved', denied:'Denied'}[r.status];
-  let trail = `Requested ${fmtStamp(r.submittedAt)}`;
-  if(r.decidedAt) trail += ` · ${label} by ${esc(r.decidedBy)} ${fmtStamp(r.decidedAt)}`;
+  const sick = r.kind==='sick';
+  const label = sick ? 'Home sick' : {pending:'Pending', approved:'Approved', denied:'Denied'}[r.status];
+  let trail = sick ? `Marked ${fmtStamp(r.submittedAt)}` : `Requested ${fmtStamp(r.submittedAt)}`;
+  if(r.decidedAt && !sick) trail += ` · ${label} by ${esc(r.decidedBy)} ${fmtStamp(r.decidedAt)}`;
   return `<div class="req">
     <div class="row between">
       <div><div class="name">${showName?esc(c?c.name:'(removed)')+' · ':''}${fmtRange(r)}</div><div class="small muted">${fmtWhen(r)}</div></div>
-      <span class="st ${r.status}">${label}</span>
+      <span class="st ${sick?'sick':r.status}">${label}</span>
     </div>
     ${r.note?`<div class="small" style="margin-top:6px">“${esc(r.note)}”</div>`:''}
     ${r.status==='denied'&&r.reason?`<div class="small" style="margin-top:6px;color:var(--red)"><b>Reason:</b> ${esc(r.reason)}</div>`:''}
@@ -373,7 +420,8 @@ function requestCard(r, {showName=false, compact=false}={}){
       <input type="text" id="denyReason" placeholder="e.g. Market day, need everyone">
       <div class="actions"><button class="btn light" onclick="denyingId=null;render()">Back</button><button class="btn red" onclick="decide('${r.id}','denied')">Deny request</button></div>`
       : `<div class="actions"><button class="btn green" onclick="decide('${r.id}','approved')">Approve</button><button class="btn red" onclick="denyingId='${r.id}';render()">Deny</button></div>`) : ''}
-    ${!me.boss && r.crewId===me.id && r.status==='pending' ? `<div class="actions"><button class="btn light" onclick="cancelReq('${r.id}')">Cancel request</button></div>`:''}
+    ${r.crewId===me.id && r.status==='pending' && !isBossPending ? `<div class="actions"><button class="btn light" onclick="cancelReq('${r.id}')">Cancel request</button></div>`:''}
+    ${r.crewId===me.id && sick && r.end>=todayStr() ? `<div class="actions"><button class="btn light" onclick="cancelReq('${r.id}',true)">Feeling better, remove this</button></div>`:''}
   </div>`;
 }
 function requestsView(){
@@ -387,9 +435,10 @@ function requestsView(){
       ${pend.length ? pend.map(r => requestCard(r,{showName:true})).join('') : `<div class="muted small" style="margin-top:6px">All caught up.</div>`}</div>`;
   }
   html += `<div class="card">
-    <div class="row between"><h2>${me.boss?'Your':'My'} time off</h2>${showForm?'':`<button class="btn sm" onclick="openForm()">+ Request</button>`}</div>
+    <div class="row between"><h2>${me.boss?'Your':'My'} time off</h2>${showForm||showSick?'':`<div class="row"><button class="btn light sm" onclick="openSick()">Home sick</button><button class="btn sm" onclick="openForm()">+ Request</button></div>`}</div>
     ${showForm ? requestForm() : ''}
-    ${mine.length ? mine.map(r => requestCard(r)).join('') : (showForm?'':`<div class="muted small" style="margin-top:6px">No requests yet.</div>`)}
+    ${showSick ? sickForm() : ''}
+    ${mine.length ? mine.map(r => requestCard(r)).join('') : (showForm||showSick?'':`<div class="muted small" style="margin-top:6px">No requests yet.</div>`)}
   </div>`;
   if(me.boss){
     const hist = S.requests.filter(r => r.status!=='pending' && (histFilter==='all'||r.crewId===histFilter)).sort((a,b)=>a.decidedAt<b.decidedAt?1:-1);
@@ -416,8 +465,27 @@ function requestForm(){
     <div class="actions"><button class="btn light" onclick="showForm=false;render()">Cancel</button><button class="btn" onclick="submitReq()">Send request</button></div>
   </div>`;
 }
+function sickForm(){
+  return `<div class="req" style="border-left-color:#f0b48c">
+    <div class="name">Staying home sick?</div>
+    <div class="small muted">No approval needed. It shows on the calendar right away so the crew knows.</div>
+    <label class="f">Which day?</label>
+    <div class="seg"><button id="sdToday" class="${sickDay==='today'?'on':''}" onclick="setSickDay('today')">Today</button><button id="sdTom" class="${sickDay==='tomorrow'?'on':''}" onclick="setSickDay('tomorrow')">Tomorrow</button></div>
+    <label class="f">Note <span class="muted">(optional, only you and the boss can see this)</span></label><textarea id="skNote" placeholder="e.g. Fever, should be back Thursday"></textarea>
+    <div class="err" id="skErr" style="margin-top:8px"></div>
+    <div class="actions"><button class="btn light" onclick="showSick=false;render()">Cancel</button><button class="btn" onclick="submitSick()">Mark me home sick</button></div>
+  </div>`;
+}
+function openSick(){ showSick=true; showForm=false; sickDay = new Date().getHours() >= 15 ? 'tomorrow' : 'today'; render(); }
+function setSickDay(d){ sickDay=d; document.getElementById('sdToday').classList.toggle('on',d==='today'); document.getElementById('sdTom').classList.toggle('on',d==='tomorrow'); }
+async function submitSick(){
+  const day = sickDay==='today' ? todayStr() : addDays(todayStr(),1);
+  showSick = false;
+  const ok = await act('report_sick', {p_day:day, p_note:document.getElementById('skNote').value}, 'Feel better! The crew can see you’re out.');
+  if(!ok) showSick = true;
+}
 function setPartial(p){ partial=p; document.getElementById('segFull').classList.toggle('on',!p); document.getElementById('segPart').classList.toggle('on',p); document.getElementById('partTimes').style.display = p?'block':'none'; }
-function openForm(){ showForm=true; partial=false; render(); }
+function openForm(){ showForm=true; showSick=false; partial=false; render(); }
 async function submitReq(){
   const v = id => document.getElementById(id).value;
   const start = v('rqStart'), end = v('rqEnd') || start, err = document.getElementById('rqErr');
@@ -434,7 +502,7 @@ async function decide(id, status){
   denyingId = null;
   await act('decide_request', {p_id:id, p_status:status, p_reason:reason}, status==='approved' ? 'Approved' : 'Denied');
 }
-async function cancelReq(id){ if(!confirm('Cancel this request?')) return; await act('cancel_request', {p_id:id}, 'Request cancelled'); }
+async function cancelReq(id, sick){ if(!confirm(sick ? 'Remove this sick day?' : 'Cancel this request?')) return; await act('cancel_request', {p_id:id}, sick ? 'Sick day removed' : 'Request cancelled'); }
 async function markSeen(){ await act('mark_seen'); }
 
 function upcomingCard(){
@@ -447,7 +515,7 @@ function upcomingCard(){
     ${list.length ? shown.map(r => `<div class="item"><div>
         <div class="name">${r.start<t ? 'Now – '+fmtD(r.end).replace(/^\w+, /,'') : fmtRange(r)}</div>
         <div class="small">${esc(crewById(r.crewId)?.name||'(removed)')} <span class="muted">· ${fmtWhen(r)}</span></div>
-      </div><span class="st ${r.status}">${r.status==='approved'?'Approved':'Pending'}</span></div>`).join('')
+      </div><span class="st ${r.kind==='sick'?'sick':r.status}">${r.kind==='sick'?'Home sick':r.status==='approved'?'Approved':'Pending'}</span></div>`).join('')
       : `<div class="muted small" style="margin-top:6px">Nobody has time off coming up.</div>`}
     ${list.length>10 ? `<button class="btn light sm block" style="margin-top:8px" onclick="showAllUpcoming=!showAllUpcoming;render()">${showAllUpcoming?'Show less':`Show all ${list.length}`}</button>`:''}
   </div>`;
@@ -459,7 +527,7 @@ function weekView(){
   const sch = S.schedule[who.id] || {};
   return `<div class="card">
     <h2>${who.id===me.id?'My regular week':esc(who.name)+'’s regular week'}</h2>
-    <div class="muted small">The days and hours ${who.id===me.id?'you':esc(who.name)} usually work. Update it any time ${who.id===me.id?'your':'their'} schedule changes. For one-off days, request time off instead.</div>
+    <div class="muted small">The days and hours ${who.id===me.id?'you':esc(who.name)} usually work. Update it any time ${who.id===me.id?'your':'their'} schedule changes. Taking a day off? Use the Time Off tab.</div>
     ${me.boss ? `<label class="f">Editing</label><select onchange="weekFor=this.value;render()">${activeCrew().map(c=>`<option value="${c.id}" ${c.id===who.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`:''}
     <div style="margin-top:12px">
     ${WEEK_ORDER.map(d => { const s = sch[d]; return `<div class="wk">
@@ -470,8 +538,30 @@ function weekView(){
     </div>
     <div class="err" id="wkErr"></div>
     <button class="btn block" onclick="saveWeek('${who.id}')">Save schedule</button>
+  </div>
+  ${extraDaysCard(who)}`;
+}
+function extraDaysCard(who){
+  const t = todayStr(), mineX = (S.extraDays||[]).filter(e => e.crewId===who.id && e.day>=t);
+  return `<div class="card">
+    <h2>Extra days</h2>
+    <div class="muted small">One-off days ${who.id===me.id?'you':esc(who.name)} can work outside the regular week, like blitz days. They show on the calendar as working.</div>
+    <div style="margin-top:6px">${mineX.length ? mineX.map(e => `<div class="item"><div><div class="name">${fmtD(e.day)}</div><div class="small muted">${fmtTime(e.start)} – ${fmtTime(e.end)}</div></div><button class="btn red sm" onclick="removeExtra('${e.id}')">Remove</button></div>`).join('') : `<div class="muted small">No extra days added.</div>`}</div>
+    <div class="req">
+      <label class="f" style="margin-top:0">Day</label><input type="date" id="exDay" min="${t}" value="${selDate>=t?selDate:t}">
+      <div class="row" style="margin-top:10px"><div class="grow"><label class="f" style="margin-top:0">From</label><input type="time" id="exStart" value="08:00"></div><div class="grow"><label class="f" style="margin-top:0">Until</label><input type="time" id="exEnd" value="16:00"></div></div>
+      <div class="err" id="exErr" style="margin-top:8px"></div>
+      <button class="btn block" onclick="addExtra('${who.id}')">Add extra day</button>
+    </div>
   </div>`;
 }
+async function addExtra(id){
+  const v = k => document.getElementById(k).value, err = document.getElementById('exErr');
+  if(!v('exDay')) return err.textContent = 'Pick a day.';
+  if(!(v('exStart') < v('exEnd'))) return err.textContent = 'The "until" time must be after the "from" time.';
+  await act('add_extra_day', {p_crew_id:id, p_day:v('exDay'), p_start:v('exStart'), p_end:v('exEnd')}, `Added ${fmtD(v('exDay'))}`);
+}
+async function removeExtra(id){ if(!confirm('Remove this extra day?')) return; await act('remove_extra_day', {p_id:id}, 'Removed'); }
 async function saveWeek(id){
   const out = {};
   for(const d of WEEK_ORDER){
@@ -510,8 +600,30 @@ function crewView(){
     <label class="f">Minimum crew per day</label>
     <div class="row"><input type="number" id="minCrew" min="0" max="50" value="${S.settings.minCrew}" style="width:90px"><button class="btn light" onclick="saveMin()">Save</button></div>
     <div class="muted small" style="margin-top:6px">Days below this are marked ⚠ on the calendar, and you’ll get a warning before approving time off that would cause it.</div>
+  </div>
+  ${holidaysCard()}`;
+}
+function holidaysCard(){
+  const t = todayStr(), list = (S.holidays||[]).filter(h => h.day>=t);
+  return `<div class="card">
+    <h2>Holidays</h2>
+    <div class="muted small">Farm holidays show on everyone’s calendar. Regular schedules are off that day, and one person can sign up to cover greenhouse &amp; farm basics.</div>
+    <div style="margin-top:6px">${list.length ? list.map(h => { const w = h.coveredBy ? crewById(h.coveredBy) : null; return `<div class="item"><div><div class="name">${esc(h.name)}</div><div class="small muted">${fmtD(h.day)} · ${w ? 'Covered by '+esc(w.name) : '<span style="color:var(--red)">Nobody covering yet</span>'}</div></div><button class="btn red sm" onclick="removeHoliday('${h.id}')">Remove</button></div>`; }).join('') : `<div class="muted small">No holidays added.</div>`}</div>
+    <div class="req">
+      <label class="f" style="margin-top:0">Date</label><input type="date" id="hoDay">
+      <label class="f">Name</label><input type="text" id="hoName" placeholder="e.g. Christmas Day" maxlength="60">
+      <div class="err" id="hoErr" style="margin-top:8px"></div>
+      <button class="btn block" onclick="addHoliday()">Add holiday</button>
+    </div>
   </div>`;
 }
+async function addHoliday(){
+  const day = document.getElementById('hoDay').value, name = document.getElementById('hoName').value.trim(), err = document.getElementById('hoErr');
+  if(!day) return err.textContent = 'Pick a date.';
+  if(!name) return err.textContent = 'Give the holiday a name.';
+  await act('add_holiday', {p_day:day, p_name:name}, `${name} added`);
+}
+async function removeHoliday(id){ const h = S.holidays.find(x => x.id===id); if(!confirm(`Remove ${h.name}?`)) return; await act('remove_holiday', {p_id:id}, 'Removed'); }
 function freshPin(){ let p; do { p = String(Math.floor(1000+Math.random()*9000)); } while(S.crew.some(c => c.pin===p)); return p; }
 async function addCrew(){
   const name = document.getElementById('ncName').value.trim(), pin = document.getElementById('ncPin').value.trim(), err = document.getElementById('ncErr');
@@ -536,7 +648,7 @@ async function saveCode(id){
 async function saveMin(){ await act('set_min_crew', {p_min:parseInt(document.getElementById('minCrew').value)||0}, 'Saved'); }
 
 /* ---------- navigation ---------- */
-function go(v){ view=v; showForm=false; denyingId=null; editingCode=null; render(); window.scrollTo(0,0); }
+function go(v){ view=v; showForm=false; showSick=false; denyingId=null; editingCode=null; render(); window.scrollTo(0,0); }
 function pickDay(d){ selDate=d; render(); }
 function moveMonth(n){ calM+=n; if(calM<0){calM=11;calY--;} if(calM>11){calM=0;calY++;} render(); }
 function goToday(){ const t=new Date(); calY=t.getFullYear(); calM=t.getMonth(); selDate=todayStr(); render(); }
@@ -549,7 +661,7 @@ function toast(msg, isErr){
 
 /* ---------- start ---------- */
 async function refresh(){
-  if(!me || busy || showForm || denyingId || editingCode || view==='week' || view==='crew') return;
+  if(!me || busy || showForm || showSick || denyingId || editingCode || view==='week' || view==='crew') return;
   try { await api('get_state'); render(); } catch(e){ if(e.badCode) signOut('Your code changed or was removed. Ask your boss for your code.'); }
 }
 document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible') refresh(); });
