@@ -260,7 +260,7 @@ function loginView(){
     <div class="dots ${pinErr?'shake':''}">${[0,1,2,3].map(i=>`<span class="${i<pinBuf.length?'f':''}"></span>`).join('')}</div>
     <div class="err">${esc(pinErr)}</div>
     <div class="pad">${keys.map(k => k==='' ? '<span></span>' : `<button onclick="pinKey('${k}')" aria-label="${k==='⌫'?'Delete':k}">${k}</button>`).join('')}</div>
-    <div class="demo">Ten bucks says McKinley forgot her code.</div>
+    <div class="demo">Ten bucks says McKinzley forgot her code.</div>
   </div></div>`;
 }
 async function pinKey(k){
