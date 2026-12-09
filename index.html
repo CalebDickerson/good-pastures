@@ -362,7 +362,7 @@ function dayPanel(d){
     ${info.shifts.map(shiftBox).join('')}
     ${info.short ? `<div class="warn">⚠ Short-staffed: ${info.working.length} working, the minimum is ${S.settings.minCrew}.</div>`:''}
     <h3>Working</h3>
-    ${list(info.working, w => `<div class="item"><div><div class="name">${esc(w.c.name)}</div>${w.tag?`<div class="tag">${w.tag}</div>`:''}${w.part?`<div class="small" style="color:var(--green)">Approved off ${fmtTime(w.part.from)} – ${fmtTime(w.part.to)}</div>`:''}</div>${w.shift?`<span class="st working">${fmtTime(w.shift.start)} – ${fmtTime(w.shift.end)}</span>`:`<span class="st working">Farm basics</span>`}</div>`)}
+    ${list(info.working, w => `<div class="item"><div><div class="name">${esc(w.c.name)}</div>${w.tag?`<div class="tag">${w.tag}</div>`:''}${w.part?`<div class="small" style="color:var(--green)">Approved off ${fmtTime(w.part.from)} – ${fmtTime(w.part.to)}</div>`:''}</div>${w.shift?`<span class="st working">${fmtTime(w.shift.start)} – ${fmtTime(w.shift.end)}</span>`:`<span class="st working">Signed up</span>`}</div>`)}
     ${info.off.length ? `<h3>Off</h3>` + info.off.map(o => `<div class="item"><div><div class="name">${esc(o.c.name)}</div>${o.r.note?`<div class="small muted">${esc(o.r.note)}</div>`:''}</div>${o.sick?'<span class="st sick">Home sick</span>':'<span class="st approved">Approved off</span>'}</div>`).join('') : ''}
     ${info.pending.length ? `<h3>Waiting for approval</h3>` + info.pending.map(p => requestCard(p.r, {showName:true, compact:true})).join('') : ''}
     ${info.notSched.length ? `<h3>Not working</h3><div class="small muted">${info.notSched.map(c=>esc(c.name)).join(', ')}</div>`:''}
@@ -630,15 +630,15 @@ function holidaysCard(){
   const slotSel = (id, n, taken) => `<select style="width:auto;padding:5px 6px;font-size:13px" onchange="setSlots('${id}',this.value)" aria-label="People needed">${[1,2,3,4,5].map(k=>`<option value="${k}" ${k===n?'selected':''} ${k<taken?'disabled':''}>${k} needed</option>`).join('')}</select>`;
   return `<div class="card">
     <h2>Holidays</h2>
-    <div class="muted small">Farm holidays show on everyone’s calendar. Regular schedules are off that day, and the crew can sign up for the greenhouse &amp; farm basics spots.</div>
-    <div style="margin-top:6px">${list.length ? list.map(h => { const x = (S.openShifts||[]).find(x => x.holidayId===h.id);
-      const who = x ? x.signups.map(id => esc(crewById(id)?.name||'?')).join(', ') : '';
-      return `<div class="item"><div><div class="name">${esc(h.name)}</div><div class="small muted">${fmtD(h.day)} · ${x ? (x.signups.length ? `${x.signups.length} of ${x.slots}: ${who}` : `<span style="color:var(--red)">0 of ${x.slots} signed up</span>`) : ''}</div></div>
-        <div class="row">${x?slotSel(x.id, x.slots, x.signups.length):''}<button class="btn red sm" onclick="removeHoliday('${h.id}')">✕</button></div></div>`; }).join('') : `<div class="muted small">No holidays added.</div>`}</div>
+    <div class="muted small">Farm holidays show on everyone’s calendar. Regular schedules are off that day, and the crew can sign up for the Greenhouse and Farm shifts separately (one person can take both).</div>
+    <div style="margin-top:6px">${list.length ? list.map(h => { const xs = (S.openShifts||[]).filter(x => x.holidayId===h.id).sort((a,b) => b.title.localeCompare(a.title));
+      return `<div class="item" style="display:block"><div class="row between"><div><div class="name">${esc(h.name)}</div><div class="small muted">${fmtD(h.day)}</div></div><button class="btn red sm" onclick="removeHoliday('${h.id}')" aria-label="Remove ${esc(h.name)}">✕</button></div>
+        ${xs.map(x => `<div class="row between" style="margin-top:6px"><div class="small"><b>${esc(x.title)}</b> · ${x.signups.length ? x.signups.map(id => esc(crewById(id)?.name||'?')).join(', ') : '<span style="color:var(--red)">nobody yet</span>'}</div>${slotSel(x.id, x.slots, x.signups.length)}</div>`).join('')}
+      </div>`; }).join('') : `<div class="muted small">No holidays added.</div>`}</div>
     <div class="req">
       <label class="f" style="margin-top:0">Date</label><input type="date" id="hoDay">
       <label class="f">Name</label><input type="text" id="hoName" placeholder="e.g. Christmas Day" maxlength="60">
-      <label class="f">People needed for greenhouse &amp; farm basics</label><select id="hoSlots"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
+      <label class="f">People needed for each shift (Greenhouse and Farm)</label><select id="hoSlots"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
       <div class="err" id="hoErr" style="margin-top:8px"></div>
       <button class="btn block" onclick="addHoliday()">Add holiday</button>
     </div>
