@@ -444,6 +444,7 @@ function requestCard(r, {showName=false, compact=false}={}){
       : `<div class="actions"><button class="btn green" onclick="decide('${r.id}','approved')">Approve</button><button class="btn red" onclick="denyingId='${r.id}';render()">Deny</button></div>`) : ''}
     ${r.crewId===me.id && r.status==='pending' && !isBossPending ? `<div class="actions"><button class="btn light" onclick="cancelReq('${r.id}')">Cancel request</button></div>`:''}
     ${r.crewId===me.id && sick && r.end>=todayStr() ? `<div class="actions"><button class="btn light" onclick="cancelReq('${r.id}',true)">Feeling better, remove this</button></div>`:''}
+    ${!sick && r.status==='approved' && r.end>=todayStr() && (r.crewId===me.id || me.boss) ? `<div class="actions"><button class="btn red" onclick="deleteReq('${r.id}')">Delete this time off</button></div>`:''}
   </div>`;
 }
 function requestsView(){
@@ -525,6 +526,14 @@ async function decide(id, status){
   await act('decide_request', {p_id:id, p_status:status, p_reason:reason}, status==='approved' ? 'Approved' : 'Denied');
 }
 async function cancelReq(id, sick){ if(!confirm(sick ? 'Remove this sick day?' : 'Cancel this request?')) return; await act('cancel_request', {p_id:id}, sick ? 'Sick day removed' : 'Request cancelled'); }
+async function deleteReq(id){
+  const r = S.requests.find(x => x.id===id), mine = r.crewId===me.id, name = crewById(r.crewId)?.name || 'them';
+  const msg = mine
+    ? `Delete your time off for ${fmtRange(r)}? You’ll be back on the schedule for those days. If you still need different days, send a new request.`
+    : `Delete ${name}’s time off for ${fmtRange(r)}? They’ll be back on the schedule for those days.`;
+  if(!confirm(msg)) return;
+  await act('cancel_request', {p_id:id}, 'Time off deleted');
+}
 async function markSeen(){ await act('mark_seen'); }
 
 function upcomingCard(){
