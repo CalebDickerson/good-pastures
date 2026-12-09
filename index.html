@@ -203,6 +203,7 @@ const uid = () => Math.random().toString(36).slice(2,10);
 /* ---------- app state ---------- */
 let S, me = null, view = 'calendar';
 let calY, calM, selDate = todayStr();
+let showAllHol = false;
 let editingCode = null, showAllUpcoming = false, showSick = false, sickDay = 'today';
 let denyingId = null, showForm = false, partial = false, weekFor = null, histFilter = 'all', pinBuf = '', pinErr = '';
 
@@ -271,7 +272,7 @@ function render(){
   const pendingCount = S.requests.filter(r => r.status==='pending').length;
   const unseen = S.requests.filter(r => r.crewId===me.id && r.status!=='pending' && !r.seen).length;
   const reqBadge = me.boss ? pendingCount : unseen;
-  const body = {calendar:calendarView, requests:requestsView, week:weekView, crew:crewView}[view]();
+  const body = {calendar:calendarView, requests:requestsView, week:weekView, holidays:holidaysView, crew:crewView}[view]();
   app.innerHTML = `
     <div class="wrap">
       <div class="top">
@@ -285,6 +286,7 @@ function render(){
       ${navBtn('calendar','Calendar')}
       ${navBtn('requests','Time Off', reqBadge)}
       ${navBtn('week','Schedule')}
+      ${navBtn('holidays','Holidays', holidayBadge())}
       ${me.boss ? navBtn('crew','Crew') : ''}
     </div></nav>`;
 }
@@ -371,7 +373,7 @@ function dayPanel(d){
 function holidayBox(h){
   return `<div class="holbox"><b>${esc(h.name)}</b>: farm holiday, regular schedules are off.</div>`;
 }
-function shiftBox(x){
+function shiftBox(x, extra){
   const future = x.day >= todayStr(), mine = x.signups.includes(me.id), full = x.signups.length >= x.slots;
   const names = x.signups.map(id => { const c = crewById(id); return `<b>${esc(c?c.name:'?')}</b>${me.boss&&future?`<button class="x" onclick="signup('${x.id}',false,'${id}')" aria-label="Remove ${esc(c?c.name:'')}">✕</button>`:''}`; });
   for(let i=x.signups.length;i<x.slots;i++) names.push('<span class="muted">open spot</span>');
@@ -381,7 +383,7 @@ function shiftBox(x){
   return `<div class="shift">
     <div class="row between"><div class="name">${esc(x.title)}</div><span class="st ${full?'approved':'working'}">${x.signups.length} of ${x.slots} filled</span></div>
     ${x.start?`<div class="small muted">${fmtTime(x.start)} – ${fmtTime(x.end)}</div>`:''}
-    <div class="who">${names.join(' · ')}</div>${btn}</div>`;
+    <div class="who">${names.join(' · ')}</div>${btn}${extra?`<div class="row" style="justify-content:flex-end;margin-top:8px">${extra}</div>`:''}</div>`;
 }
 async function signup(id, on, crewId){
   if(crewId && !confirm('Remove this person from the shift?')) return;
@@ -623,27 +625,37 @@ function crewView(){
     <div class="row"><input type="number" id="minCrew" min="0" max="50" value="${S.settings.minCrew}" style="width:90px"><button class="btn light" onclick="saveMin()">Save</button></div>
     <div class="muted small" style="margin-top:6px">Days below this are marked ⚠ on the calendar, and you’ll get a warning before approving time off that would cause it.</div>
   </div>
-  ${holidaysCard()}`;
-}
-function holidaysCard(){
-  const t = todayStr(), list = (S.holidays||[]).filter(h => h.day>=t);
-  const slotSel = (id, n, taken) => `<select style="width:auto;padding:5px 6px;font-size:13px" onchange="setSlots('${id}',this.value)" aria-label="People needed">${[1,2,3,4,5].map(k=>`<option value="${k}" ${k===n?'selected':''} ${k<taken?'disabled':''}>${k} needed</option>`).join('')}</select>`;
-  return `<div class="card">
-    <h2>Holidays</h2>
-    <div class="muted small">Farm holidays show on everyone’s calendar. Regular schedules are off that day, and the crew can sign up for the Greenhouse and Farm shifts separately (one person can take both).</div>
-    <div style="margin-top:6px">${list.length ? list.map(h => { const xs = (S.openShifts||[]).filter(x => x.holidayId===h.id).sort((a,b) => b.title.localeCompare(a.title));
-      return `<div class="item" style="display:block"><div class="row between"><div><div class="name">${esc(h.name)}</div><div class="small muted">${fmtD(h.day)}</div></div><button class="btn red sm" onclick="removeHoliday('${h.id}')" aria-label="Remove ${esc(h.name)}">✕</button></div>
-        ${xs.map(x => `<div class="row between" style="margin-top:6px"><div class="small"><b>${esc(x.title)}</b> · ${x.signups.length ? x.signups.map(id => esc(crewById(id)?.name||'?')).join(', ') : '<span style="color:var(--red)">nobody yet</span>'}</div>${slotSel(x.id, x.slots, x.signups.length)}</div>`).join('')}
-      </div>`; }).join('') : `<div class="muted small">No holidays added.</div>`}</div>
-    <div class="req">
-      <label class="f" style="margin-top:0">Date</label><input type="date" id="hoDay">
-      <label class="f">Name</label><input type="text" id="hoName" placeholder="e.g. Christmas Day" maxlength="60">
-      <label class="f">People needed for each shift (Greenhouse and Farm)</label><select id="hoSlots"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
-      <div class="err" id="hoErr" style="margin-top:8px"></div>
-      <button class="btn block" onclick="addHoliday()">Add holiday</button>
-    </div>
-  </div>
   ${openShiftsCard()}`;
+}
+function holidayBadge(){
+  const t = todayStr(), soon = addDays(t,21);
+  const n = (S.openShifts||[]).filter(x => x.holidayId && x.day>=t && x.day<=soon && x.signups.length < x.slots && !x.signups.includes(me.id)).length;
+  return n || '';
+}
+function holidaysView(){
+  const t = todayStr(), list = (S.holidays||[]).filter(h => h.day>=t);
+  const shown = showAllHol ? list : list.slice(0,5);
+  const slotSel = (id, n, taken) => `<select style="width:auto;padding:5px 6px;font-size:13px" onchange="setSlots('${id}',this.value)" aria-label="People needed">${[1,2,3,4,5].map(k=>`<option value="${k}" ${k===n?'selected':''} ${k<taken?'disabled':''}>${k} needed</option>`).join('')}</select>`;
+  const away = d => { const n = Math.round((parse(d)-parse(t))/864e5); return n===0 ? 'Today' : n===1 ? 'Tomorrow' : `in ${n} days`; };
+  let html = `<div class="card"><h2>Holidays</h2>
+    <div class="muted small">Days the farm gets off. Regular schedules are off, but someone still needs to cover the Greenhouse and the Farm. Grab a shift below. One person can take both.</div></div>`;
+  html += list.length ? shown.map(h => {
+    const xs = (S.openShifts||[]).filter(x => x.holidayId===h.id).sort((a,b) => b.title.localeCompare(a.title));
+    return `<div class="card">
+      <div class="row between"><div><h2 style="margin:0">${esc(h.name)}</h2><div class="small muted">${fmtLong(h.day)} · ${away(h.day)}</div></div>
+        ${me.boss?`<button class="btn red sm" onclick="removeHoliday('${h.id}')" aria-label="Remove ${esc(h.name)}">✕</button>`:''}</div>
+      ${xs.map(x => shiftBox(x, me.boss ? slotSel(x.id, x.slots, x.signups.length) : '')).join('')}
+    </div>`; }).join('') : `<div class="card"><div class="muted small">No holidays coming up.</div></div>`;
+  if(list.length > 5) html += `<button class="btn light block" style="margin-bottom:12px" onclick="showAllHol=!showAllHol;render()">${showAllHol ? 'Show fewer' : `Show all ${list.length} holidays`}</button>`;
+  if(me.boss) html += `<div class="card">
+    <h2>Add a holiday</h2>
+    <label class="f">Date</label><input type="date" id="hoDay">
+    <label class="f">Name</label><input type="text" id="hoName" placeholder="e.g. Christmas Day" maxlength="60">
+    <label class="f">People needed for each shift (Greenhouse and Farm)</label><select id="hoSlots"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
+    <div class="err" id="hoErr" style="margin-top:8px"></div>
+    <button class="btn block" onclick="addHoliday()">Add holiday</button>
+  </div>`;
+  return html;
 }
 function openShiftsCard(){
   const t = todayStr(), list = (S.openShifts||[]).filter(x => x.day>=t && !x.holidayId);
@@ -718,7 +730,7 @@ function toast(msg, isErr){
 
 /* ---------- start ---------- */
 async function refresh(){
-  if(!me || busy || showForm || showSick || denyingId || editingCode || view==='week' || view==='crew') return;
+  if(!me || busy || showForm || showSick || denyingId || editingCode || view==='week' || view==='crew' || (view==='holidays' && me.boss)) return;
   try { await api('get_state'); render(); } catch(e){ if(e.badCode) signOut('Your code changed or was removed. Ask your boss for your code.'); }
 }
 document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible') refresh(); });
