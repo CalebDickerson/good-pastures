@@ -243,7 +243,7 @@ function dayInfo(d){
   return {working, off, pending, notSched, holiday:hol, shifts:dayShifts,
     unfilled: dayShifts.filter(x => x.signups.length < x.slots).reduce((n,x) => n + x.slots - x.signups.length, 0),
     offCount: off.filter(o => !o.sick).length, sickCount: off.filter(o => o.sick).length,
-    short: !hol && normally>0 && working.length < S.settings.minCrew};
+    short: !hol && !isWeekend(dow) && normally>0 && working.length < S.settings.minCrew}; // no minimum on Sat/Sun
 }
 
 /* days that would drop below the minimum if this request is approved */
@@ -252,7 +252,7 @@ function approvalImpact(r){
   const hits=[];
   for(const d of eachDay(r.start, r.end)){
     const info = dayInfo(d);
-    if(info.holiday) continue;
+    if(info.holiday || isWeekend(parse(d).getDay())) continue;
     if(info.working.some(w => w.c.id===r.crewId)){
       const after = info.working.length - 1;
       if(after < S.settings.minCrew) hits.push({d, after});
@@ -640,7 +640,7 @@ function crewView(){
     <h2>Staffing</h2>
     <label class="f">Minimum crew per day</label>
     <div class="row"><input type="number" id="minCrew" min="0" max="50" value="${S.settings.minCrew}" style="width:90px"><button class="btn light" onclick="saveMin()">Save</button></div>
-    <div class="muted small" style="margin-top:6px">Days below this are marked ⚠ on the calendar, and you’ll get a warning before approving time off that would cause it.</div>
+    <div class="muted small" style="margin-top:6px">Weekdays below this are marked ⚠ on the calendar, and you’ll get a warning before approving time off that would cause it.</div>
   </div>`;
 }
 function holidayBadge(){
