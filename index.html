@@ -391,8 +391,8 @@ async function signup(id, on, crewId){
 }
 function updatesBanner(){
   const t = todayStr(), tm = addDays(t,1), parts = [];
-  // open shifts in the next 3 weeks that still need people
-  const open = (S.openShifts||[]).filter(x => x.day>=t && x.day<=addDays(t,21) && x.signups.length < x.slots && !x.signups.includes(me.id));
+  // open (non-holiday) shifts in the next 3 weeks that still need people; holidays live in the Holidays tab
+  const open = (S.openShifts||[]).filter(x => !x.holidayId && x.day>=t && x.day<=addDays(t,21) && x.signups.length < x.slots && !x.signups.includes(me.id));
   if(open.length) parts.push(`<div class="card"><h2>Shifts to fill</h2><div class="muted small">Can you help out? First come, first served.</div>
     ${open.slice(0,5).map(x => { const h = holidayOn(x.day); return `<div class="item"><div><div class="name">${fmtD(x.day)}${h?` · ${esc(h.name)}`:''}</div><div class="small">${esc(x.title)}${x.start?` <span class="muted">· ${fmtTime(x.start)} – ${fmtTime(x.end)}</span>`:''}</div><div class="small muted">${x.slots - x.signups.length} of ${x.slots} spot${x.slots>1?'s':''} open</div></div><button class="btn sm" onclick="signup('${x.id}',true)">I’ll take it</button></div>`; }).join('')}
     ${open.length>5?`<div class="small muted" style="margin-top:6px">+ ${open.length-5} more on the calendar</div>`:''}</div>`);
