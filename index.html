@@ -104,6 +104,8 @@ textarea{resize:vertical;min-height:60px}
 .wk .times input::-webkit-calendar-picker-indicator{display:none}
 .wk .off{color:var(--muted);font-size:14px}
 .tog{display:flex;align-items:center;gap:8px;font-weight:600}
+.chk{flex:1;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;border:1px solid var(--sage-300);border-radius:9px;padding:8px 9px;background:#fff;color:var(--sage-900)}
+.wk .times .chk input{flex:none;width:18px;height:18px;padding:0;margin:0;accent-color:var(--sage-700)}
 .tog input{width:20px;height:20px;accent-color:var(--sage-700)}
 
 /* bottom nav */
@@ -211,6 +213,9 @@ const crewById = id => S.crew.find(c => c.id===id);
 const activeCrew = () => S.crew.filter(c => c.active);
 
 /* who is working / off / pending on a given date */
+const TASK_NAMES = {farm:'Farm', greenhouse:'Greenhouse'};
+const isWeekend = d => d===0 || d===6;
+const shiftLabel = sh => sh.tasks ? sh.tasks.map(k => TASK_NAMES[k]||k).join(' & ') : `${fmtTime(sh.start)} – ${fmtTime(sh.end)}`;
 const holidayOn = d => (S.holidays||[]).find(h => h.day===d);
 function dayInfo(d){
   const dow = parse(d).getDay();
@@ -361,10 +366,10 @@ function dayPanel(d){
     <h2>${fmtLong(d)}</h2>
     <div class="muted small">${info.working.length} working · ${info.offCount} off${info.sickCount?` · ${info.sickCount} sick`:''} · ${info.pending.length} pending</div>
     ${info.holiday ? holidayBox(info.holiday) : ''}
-    ${info.shifts.map(shiftBox).join('')}
+    ${info.shifts.map(x => shiftBox(x)).join('')}
     ${info.short ? `<div class="warn">⚠ Short-staffed: ${info.working.length} working, the minimum is ${S.settings.minCrew}.</div>`:''}
     <h3>Working</h3>
-    ${list(info.working, w => `<div class="item"><div><div class="name">${esc(w.c.name)}</div>${w.tag?`<div class="tag">${w.tag}</div>`:''}${w.part?`<div class="small" style="color:var(--green)">Approved off ${fmtTime(w.part.from)} – ${fmtTime(w.part.to)}</div>`:''}</div>${w.shift?`<span class="st working">${fmtTime(w.shift.start)} – ${fmtTime(w.shift.end)}</span>`:`<span class="st working">Signed up</span>`}</div>`)}
+    ${list(info.working, w => `<div class="item"><div><div class="name">${esc(w.c.name)}</div>${w.tag?`<div class="tag">${w.tag}</div>`:''}${w.part?`<div class="small" style="color:var(--green)">Approved off ${fmtTime(w.part.from)} – ${fmtTime(w.part.to)}</div>`:''}</div>${w.shift?`<span class="st working">${shiftLabel(w.shift)}</span>`:`<span class="st working">Signed up</span>`}</div>`)}
     ${info.off.length ? `<h3>Off</h3>` + info.off.map(o => `<div class="item"><div><div class="name">${esc(o.c.name)}</div>${o.r.note?`<div class="small muted">${esc(o.r.note)}</div>`:''}</div>${o.sick?'<span class="st sick">Home sick</span>':'<span class="st approved">Approved off</span>'}</div>`).join('') : ''}
     ${info.pending.length ? `<h3>Waiting for approval</h3>` + info.pending.map(p => requestCard(p.r, {showName:true, compact:true})).join('') : ''}
     ${info.notSched.length ? `<h3>Not working</h3><div class="small muted">${info.notSched.map(c=>esc(c.name)).join(', ')}</div>`:''}
@@ -544,10 +549,15 @@ function weekView(){
   const sch = S.schedule[who.id] || {};
   return `<div class="card">
     <h2>${who.id===me.id?'My regular week':esc(who.name)+'’s regular week'}</h2>
-    <div class="muted small">The days and hours ${who.id===me.id?'you':esc(who.name)} usually work. Update it any time ${who.id===me.id?'your':'their'} schedule changes. Taking a day off? Use the Time Off tab.</div>
+    <div class="muted small">The days ${who.id===me.id?'you':esc(who.name)} usually work: hours on weekdays, Farm and/or Greenhouse on weekends. Update it any time ${who.id===me.id?'your':'their'} schedule changes. Taking a day off? Use the Time Off tab.</div>
     ${me.boss ? `<label class="f">Editing</label><select onchange="weekFor=this.value;render()">${activeCrew().map(c=>`<option value="${c.id}" ${c.id===who.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`:''}
     <div style="margin-top:12px">
-    ${WEEK_ORDER.map(d => { const s = sch[d]; return `<div class="wk">
+    ${WEEK_ORDER.map(d => { const s = sch[d];
+      if(isWeekend(d)){ const has = k => !!(s && s.tasks && s.tasks.includes(k)), legacy = s && !s.tasks && s.start;
+        return `<div class="wk" id="wkRow${d}"><div class="tog">${DOW[d]}</div>
+          <div><div class="times">${['farm','greenhouse'].map(k => `<label class="chk"><input type="checkbox" id="wk_${k}${d}" ${has(k)?'checked':''} onchange="this.closest('.wk').dataset.touched=1">${TASK_NAMES[k]}</label>`).join('')}</div>
+          ${legacy?`<div class="small muted" style="margin-top:4px">Currently ${fmtTime(s.start)} – ${fmtTime(s.end)}. Check Farm and/or Greenhouse to switch.</div>`:''}</div></div>`; }
+      return `<div class="wk">
       <label class="tog"><input type="checkbox" id="wkOn${d}" ${s?'checked':''} onchange="document.getElementById('wkT${d}').style.display=this.checked?'flex':'none';document.getElementById('wkO${d}').style.display=this.checked?'none':'block'">${DOW[d]}</label>
       <div><div class="times" id="wkT${d}" style="display:${s?'flex':'none'}"><input type="time" id="wkS${d}" value="${s?s.start:'08:00'}"><span class="muted">to</span><input type="time" id="wkE${d}" value="${s?s.end:'16:00'}"></div>
       <div class="off" id="wkO${d}" style="display:${s?'none':'block'}">Off</div></div>
@@ -556,6 +566,7 @@ function weekView(){
     <div class="err" id="wkErr"></div>
     <button class="btn block" onclick="saveWeek('${who.id}')">Save schedule</button>
   </div>
+  ${openShiftsCard()}
   ${myShiftsCard(who)}
   ${extraDaysCard(who)}`;
 }
@@ -587,8 +598,14 @@ async function addExtra(id){
 }
 async function removeExtra(id){ if(!confirm('Remove this extra day?')) return; await act('remove_extra_day', {p_id:id}, 'Removed'); }
 async function saveWeek(id){
-  const out = {};
+  const out = {}, prev = S.schedule[id] || {};
   for(const d of WEEK_ORDER){
+    if(isWeekend(d)){
+      const tasks = ['farm','greenhouse'].filter(k => document.getElementById('wk_'+k+d).checked);
+      if(tasks.length) out[d] = {tasks};
+      else if(prev[d] && !prev[d].tasks && !document.getElementById('wkRow'+d).dataset.touched) out[d] = prev[d]; // keep old weekend hours until someone picks Farm/Greenhouse
+      continue;
+    }
     if(!document.getElementById('wkOn'+d).checked) continue;
     const start = document.getElementById('wkS'+d).value, end = document.getElementById('wkE'+d).value;
     if(!(start<end)) return document.getElementById('wkErr').textContent = `${DOW[d]}: the end time must be after the start time.`;
@@ -624,8 +641,7 @@ function crewView(){
     <label class="f">Minimum crew per day</label>
     <div class="row"><input type="number" id="minCrew" min="0" max="50" value="${S.settings.minCrew}" style="width:90px"><button class="btn light" onclick="saveMin()">Save</button></div>
     <div class="muted small" style="margin-top:6px">Days below this are marked ⚠ on the calendar, and you’ll get a warning before approving time off that would cause it.</div>
-  </div>
-  ${openShiftsCard()}`;
+  </div>`;
 }
 function holidayBadge(){
   const t = todayStr(), soon = addDays(t,21);
@@ -659,30 +675,43 @@ function holidaysView(){
 }
 function openShiftsCard(){
   const t = todayStr(), list = (S.openShifts||[]).filter(x => x.day>=t && !x.holidayId);
+  const rows = list.slice(0,20).map(x => {
+    const mine = x.signups.includes(me.id), full = x.signups.length >= x.slots;
+    const btn = mine ? `<button class="btn light sm" onclick="signup('${x.id}',false)">Drop</button>` : !full ? `<button class="btn sm" onclick="signup('${x.id}',true)">I’ll take it</button>` : '';
+    return `<div class="item"><div><div class="name">${fmtD(x.day)} · ${esc(x.title)}</div><div class="small muted">${x.start?`${fmtTime(x.start)} – ${fmtTime(x.end)} · `:''}${x.signups.length} of ${x.slots} filled${x.signups.length?': '+x.signups.map(id => esc(crewById(id)?.name||'?')).join(', '):''}</div></div>
+      <div class="row">${btn}${me.boss?`<button class="btn red sm" onclick="removeShift('${x.id}')" aria-label="Remove shift">✕</button>`:''}</div></div>`; }).join('');
+  if(!me.boss && !list.length) return '';
   return `<div class="card">
     <h2>Open shifts</h2>
-    <div class="muted small">Post a shift that needs filling, like weekend greenhouse &amp; farm. It shows on the calendar and the crew can grab a spot.</div>
-    <div style="margin-top:6px">${list.length ? list.slice(0,20).map(x => `<div class="item"><div><div class="name">${fmtD(x.day)} · ${esc(x.title)}</div><div class="small muted">${x.start?`${fmtTime(x.start)} – ${fmtTime(x.end)} · `:''}${x.signups.length} of ${x.slots} filled${x.signups.length?': '+x.signups.map(id => esc(crewById(id)?.name||'?')).join(', '):''}</div></div><button class="btn red sm" onclick="removeShift('${x.id}')">✕</button></div>`).join('') : `<div class="muted small">No open shifts posted.</div>`}
+    <div class="muted small">${me.boss ? 'Post weekend Farm and Greenhouse shifts that need filling. They show on the calendar and the crew can grab a spot.' : 'Shifts that need someone. First come, first served.'}</div>
+    <div style="margin-top:6px">${rows || `<div class="muted small">No open shifts posted.</div>`}
     ${list.length>20?`<div class="small muted" style="margin-top:6px">+ ${list.length-20} more later on</div>`:''}</div>
-    <div class="req">
+    ${me.boss ? `<div class="req">
       <label class="f" style="margin-top:0">Date</label><input type="date" id="osDay" min="${t}">
-      <label class="f">What</label><input type="text" id="osTitle" value="Weekend greenhouse &amp; farm" maxlength="60">
-      <div class="row" style="margin-top:10px"><div class="grow"><label class="f" style="margin-top:0">From <span class="muted">(optional)</span></label><input type="time" id="osStart"></div><div class="grow"><label class="f" style="margin-top:0">Until</label><input type="time" id="osEnd"></div></div>
-      <div class="row" style="margin-top:10px"><div class="grow"><label class="f" style="margin-top:0">People needed</label><select id="osSlots"><option>1</option><option>2</option><option>3</option></select></div>
+      <label class="f">Which shift?</label>
+      <select id="osWhat" onchange="document.getElementById('osOtherWrap').style.display=this.value==='other'?'block':'none'">
+        <option value="both">Farm + Greenhouse (separate spots)</option><option value="farm">Farm only</option><option value="greenhouse">Greenhouse only</option><option value="other">Something else…</option>
+      </select>
+      <div id="osOtherWrap" style="display:none"><label class="f">What is it?</label><input type="text" id="osTitle" maxlength="60" placeholder="e.g. Market prep"></div>
+      <div class="row" style="margin-top:10px"><div class="grow"><label class="f" style="margin-top:0">People needed <span class="muted">(each)</span></label><select id="osSlots"><option>1</option><option>2</option><option>3</option></select></div>
         <div class="grow"><label class="f" style="margin-top:0">Repeat</label><select id="osWeeks"><option value="1">Just this day</option><option value="4">Weekly, 4 weeks</option><option value="8">Weekly, 8 weeks</option><option value="12">Weekly, 12 weeks</option><option value="26">Weekly, 6 months</option></select></div></div>
       <div class="err" id="osErr" style="margin-top:8px"></div>
       <button class="btn block" onclick="addShift()">Post shift</button>
-    </div>
+    </div>` : ''}
   </div>`;
 }
 async function addShift(){
   const v = k => document.getElementById(k).value, err = document.getElementById('osErr');
   if(!v('osDay')) return err.textContent = 'Pick a date.';
-  if(!v('osTitle').trim()) return err.textContent = 'Say what the shift is.';
-  if((v('osStart')&&!v('osEnd'))||(!v('osStart')&&v('osEnd'))) return err.textContent = 'Fill in both times, or leave both blank.';
-  if(v('osStart') && !(v('osStart') < v('osEnd'))) return err.textContent = 'The "until" time must be after the "from" time.';
-  const weeks = parseInt(v('osWeeks'));
-  await act('add_open_shift', {p_day:v('osDay'), p_title:v('osTitle'), p_start:v('osStart')||null, p_end:v('osEnd')||null, p_slots:parseInt(v('osSlots')), p_weeks:weeks}, weeks>1 ? `Posted ${weeks} shifts` : 'Shift posted');
+  const what = v('osWhat');
+  const titles = what==='both' ? ['Farm','Greenhouse'] : what==='other' ? [v('osTitle').trim()] : [TASK_NAMES[what]];
+  if(!titles[0]) return err.textContent = 'Say what the shift is.';
+  const weeks = parseInt(v('osWeeks')), slots = parseInt(v('osSlots')), day = v('osDay');
+  for(let i=0;i<titles.length;i++){
+    const last = i===titles.length-1, n = weeks*titles.length;
+    const ok = await act('add_open_shift', {p_day:day, p_title:titles[i], p_start:null, p_end:null, p_slots:slots, p_weeks:weeks}, last ? (n>1 ? `Posted ${n} shifts` : 'Shift posted') : null);
+    if(!ok) return;
+  }
 }
 async function removeShift(id){ if(!confirm('Remove this shift? Anyone signed up will be taken off it.')) return; await act('remove_open_shift', {p_id:id}, 'Removed'); }
 async function setSlots(id, n){ await act('set_shift_slots', {p_id:id, p_slots:parseInt(n)}, 'Updated'); }
