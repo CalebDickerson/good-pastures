@@ -110,10 +110,11 @@ textarea{resize:vertical;min-height:60px}
 
 /* bottom nav */
 .nav{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
-.nav .in{max-width:540px;margin:0 auto;display:flex;gap:4px}
-.nav button{flex:1;border:none;background:none;padding:8px 2px;font-size:13px;font-weight:600;color:var(--muted);border-radius:10px;position:relative}
+.nav .in{max-width:540px;margin:0 auto;display:flex;gap:2px}
+.nav button{flex:1;min-width:0;border:none;background:none;padding:6px 0 5px;font-size:10.5px;font-weight:600;color:var(--muted);border-radius:10px;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;white-space:nowrap}
+.nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .nav button.on{color:var(--sky-700);background:var(--sky-100);box-shadow:inset 0 -3px 0 var(--sky-500)}
-.badge{display:inline-block;vertical-align:1px;margin-left:5px;background:#d9534f;color:#fff;border-radius:999px;font-size:10px;min-width:17px;height:17px;line-height:17px;padding:0 4px}
+.badge{position:absolute;top:2px;left:calc(50% + 5px);background:#d9534f;color:#fff;border-radius:999px;font-size:10px;min-width:17px;height:17px;line-height:17px;padding:0 4px}
 
 /* login */
 .login{max-width:340px;margin:8vh auto 0;text-align:center;border-top:5px solid var(--sage-600)}
@@ -139,6 +140,27 @@ textarea{resize:vertical;min-height:60px}
 .shift{border:1px dashed var(--sky-500);background:#fff;border-radius:11px;padding:11px 12px;margin-top:10px}
 .shift .who{font-size:13px;margin-top:4px}
 .shift .x{border:none;background:none;color:var(--red);font-size:13px;padding:0 4px}
+.eggnav{display:flex;align-items:center;justify-content:space-between;margin:6px 0 4px}
+.eggnav .d{font-weight:700;color:var(--sage-900);text-align:center}
+.stepper{display:flex;align-items:center;justify-content:center;gap:14px;margin:14px 0 6px}
+.stepper button{width:56px;height:56px;border-radius:50%;border:1px solid var(--sage-300);background:#fff;font-size:28px;font-weight:600;color:var(--sage-700);line-height:1}
+.stepper button:active{background:var(--sage-100)}
+.stepper input{width:120px;text-align:center;font-size:40px;font-weight:700;color:var(--sage-900);border:none;border-bottom:3px solid var(--sky-300);border-radius:0;padding:4px 0;background:transparent}
+.stepper input:focus{outline:none;border-bottom-color:var(--sky-500)}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
+.stat{background:var(--sage-100);border-radius:11px;padding:10px 12px}
+.stat .n{font-size:22px;font-weight:700;color:var(--sage-900)}
+.stat .l{font-size:12px;color:var(--muted);font-weight:600}
+.bars{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:3px;align-items:end;height:130px;margin-top:12px}
+.bar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;border:none;background:none;padding:0;min-width:0}
+.bar .v{font-size:9px;font-weight:700;color:var(--sage-700);margin-bottom:2px}
+.bar .b{width:100%;background:linear-gradient(180deg,var(--sky-300),var(--sky-500));border-radius:4px 4px 2px 2px;min-height:2px}
+.bar.none .b{background:var(--line)}
+.bar.sel .b{background:linear-gradient(180deg,var(--sage-600),var(--sage-700))}
+.bar .dl{font-size:9px;color:var(--muted);margin-top:3px}
+.chips{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px}
+.chips .chk{flex:none}
+.chips .chk input{width:18px;height:18px;margin:0;accent-color:var(--sage-700);flex:none}
 .demo{margin-top:22px;font-size:12px;color:var(--muted);line-height:1.6}
 </style>
 </head>
@@ -167,7 +189,7 @@ async function api(fn, args = {}, pin = PIN){
   if(!res.ok) throw new Error(data.message || 'Something went wrong. Try again.');
   if(data.error==='bad_code'){ const e = new Error('That code isn’t on the crew list'); e.badCode = true; throw e; }
   if(data.error) throw new Error(data.error);
-  S = {crew:data.crew, schedule:data.schedule, requests:data.requests, settings:data.settings, extraDays:data.extraDays||[], holidays:data.holidays||[], openShifts:data.openShifts||[]};
+  S = {crew:data.crew, schedule:data.schedule, requests:data.requests, settings:data.settings, extraDays:data.extraDays||[], holidays:data.holidays||[], openShifts:data.openShifts||[], eggs:data.eggs||[], animals:data.animals||[], breedings:data.breedings||[], toenails:data.toenails||[]};
   me = data.me;
   return data;
 }
@@ -205,7 +227,7 @@ const uid = () => Math.random().toString(36).slice(2,10);
 /* ---------- app state ---------- */
 let S, me = null, view = 'calendar';
 let calY, calM, selDate = todayStr();
-let showAllHol = false;
+let showAllHol = false, eggDay = null, bedded = null, showAllEggs = false;
 let editingCode = null, showAllUpcoming = false, showSick = false, sickDay = 'today';
 let denyingId = null, showForm = false, partial = false, weekFor = null, histFilter = 'all', pinBuf = '', pinErr = '';
 
@@ -277,7 +299,7 @@ function render(){
   const pendingCount = S.requests.filter(r => r.status==='pending').length;
   const unseen = S.requests.filter(r => r.crewId===me.id && r.status!=='pending' && !r.seen).length;
   const reqBadge = me.boss ? pendingCount : unseen;
-  const body = {calendar:calendarView, requests:requestsView, week:weekView, holidays:holidaysView, crew:crewView}[view]();
+  const body = {calendar:calendarView, requests:requestsView, week:weekView, holidays:holidaysView, eggs:eggsView, animals:animalsView, crew:crewView}[view]();
   app.innerHTML = `
     <div class="wrap">
       <div class="top">
@@ -292,10 +314,21 @@ function render(){
       ${navBtn('requests','Time Off', reqBadge)}
       ${navBtn('week','Schedule')}
       ${navBtn('holidays','Holidays', holidayBadge())}
+      ${navBtn('eggs','Eggs')}
+      ${navBtn('animals','Animals', toenailsDue())}
       ${me.boss ? navBtn('crew','Crew') : ''}
     </div></nav>`;
 }
-const navBtn = (v,label,badge) => `<button class="${view===v?'on':''}" onclick="go('${v}')">${label}${badge?`<span class="badge">${badge}</span>`:''}</button>`;
+const ICONS = {
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  requests:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  week:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  holidays:'<path d="M12 3l2.6 5.6 6 .6-4.5 4 1.3 6L12 16.3 6.6 19.2l1.3-6-4.5-4 6-.6z"/>',
+  eggs:'<path d="M12 3c3.5 0 6.5 5.5 6.5 10a6.5 6.5 0 0 1-13 0C5.5 8.5 8.5 3 12 3z"/>',
+  animals:'<circle cx="6.5" cy="10" r="1.8"/><circle cx="10" cy="6" r="1.8"/><circle cx="14" cy="6" r="1.8"/><circle cx="17.5" cy="10" r="1.8"/><path d="M12 11.5c-2.8 0-5 3-5 5.3 0 1.4 1.1 2.4 2.5 2.4.9 0 1.6-.5 2.5-.5s1.6.5 2.5.5c1.4 0 2.5-1 2.5-2.4 0-2.3-2.2-5.3-5-5.3z"/>',
+  crew:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M17.5 14.2c2.4.6 4 2.8 4 5.8"/>'
+};
+const navBtn = (v,label,badge) => `<button class="${view===v?'on':''}" onclick="go('${v}')" aria-label="${label}${badge?`, ${badge} need attention`:''}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[v]}</svg><span>${label}</span>${badge?`<span class="badge">${badge}</span>`:''}</button>`;
 
 /* ---------- login ---------- */
 function loginView(){
@@ -754,6 +787,152 @@ async function saveCode(id){
 }
 async function saveMin(){ await act('set_min_crew', {p_min:parseInt(document.getElementById('minCrew').value)||0}, 'Saved'); }
 
+/* ---------- eggs ---------- */
+const daysBetween = (a,b) => Math.round((parse(b)-parse(a))/864e5);
+function eggsView(){
+  const t = todayStr(); if(!eggDay || eggDay>t) eggDay = t;
+  const byDay = Object.fromEntries((S.eggs||[]).map(e => [e.day, e]));
+  const e = byDay[eggDay];
+  const sum = days => days.reduce((n,d) => n + (byDay[d]?.count||0), 0);
+  const last7 = eachDay(addDays(t,-6), t), logged7 = last7.filter(d => byDay[d]).length;
+  const monthStart = t.slice(0,8)+'01', month = eachDay(monthStart, t);
+  const last30 = eachDay(addDays(t,-29), t).filter(d => byDay[d]);
+  const best = last30.reduce((b,d) => !b || byDay[d].count > byDay[b].count ? d : b, null);
+  const label = eggDay===t ? 'Today' : eggDay===addDays(t,-1) ? 'Yesterday' : '';
+  const chartDays = eachDay(addDays(t,-13), t), max = Math.max(1, ...chartDays.map(d => byDay[d]?.count||0));
+  const hist = eachDay(addDays(t, showAllEggs ? -89 : -29), t).reverse();
+  return `<div class="card">
+    <h2>Eggs</h2>
+    <div class="eggnav">
+      <button class="btn light sm" onclick="eggDay=addDays(eggDay,-1);render()" aria-label="Previous day">‹</button>
+      <div class="d">${fmtLong(eggDay)}${label?`<div class="small muted">${label}</div>`:''}</div>
+      <button class="btn light sm" onclick="eggDay=addDays(eggDay,1);render()" ${eggDay>=t?'disabled style="visibility:hidden"':''} aria-label="Next day">›</button>
+    </div>
+    <div class="stepper">
+      <button onclick="eggStep(-1)" aria-label="One less">−</button>
+      <input type="number" id="eggN" inputmode="numeric" min="0" max="10000" value="${e?e.count:''}" placeholder="0" aria-label="Eggs collected">
+      <button onclick="eggStep(1)" aria-label="One more">+</button>
+    </div>
+    <div class="small muted" style="text-align:center">${e ? `Logged ${e.count} by ${esc(crewById(e.by)?.name||'someone')}` : 'Not logged yet'}</div>
+    <div class="err" id="eggErr" style="text-align:center;margin-top:6px"></div>
+    <button class="btn block" onclick="saveEggs()">${e ? 'Update count' : 'Save count'}</button>
+    ${e ? `<button class="link small" style="display:block;margin:8px auto 0" onclick="clearEggs()">Clear this day</button>` : ''}
+  </div>
+  <div class="card">
+    <h2>At a glance</h2>
+    <div class="stats">
+      <div class="stat"><div class="n">${byDay[t]?.count ?? '–'}</div><div class="l">Today</div></div>
+      <div class="stat"><div class="n">${sum(last7)}</div><div class="l">Last 7 days${logged7?` · avg ${Math.round(sum(last7)/logged7)}/day`:''}</div></div>
+      <div class="stat"><div class="n">${sum(month)}</div><div class="l">${MONTHS[parse(t).getMonth()]} so far</div></div>
+      <div class="stat"><div class="n">${best ? byDay[best].count : '–'}</div><div class="l">Best day (30 days)${best?` · ${fmtD(best).replace(/^\w+, /,'')}`:''}</div></div>
+    </div>
+    <div class="bars">${chartDays.map(d => { const c = byDay[d]?.count; return `<button class="bar ${c==null?'none':''} ${d===eggDay?'sel':''}" onclick="eggDay='${d}';render();window.scrollTo(0,0)" aria-label="${fmtD(d)}: ${c==null?'not logged':c+' eggs'}"><span class="v">${c??''}</span><span class="b" style="height:${c?Math.max(4,Math.round(c/max*100)):2}%"></span><span class="dl">${parse(d).getDate()}</span></button>`; }).join('')}</div>
+    <div class="small muted" style="text-align:center;margin-top:4px">Last 14 days · tap a bar to edit that day</div>
+  </div>
+  <div class="card">
+    <h2>History</h2>
+    ${hist.map(d => { const x = byDay[d]; return `<div class="item" style="cursor:pointer" onclick="eggDay='${d}';render();window.scrollTo(0,0)"><div class="name">${fmtD(d)}</div><div>${x ? `<b>${x.count}</b> <span class="small muted">eggs</span>` : '<span class="small muted">not logged</span>'}</div></div>`; }).join('')}
+    <button class="btn light sm block" style="margin-top:8px" onclick="showAllEggs=!showAllEggs;render()">${showAllEggs?'Show last 30 days':'Show last 90 days'}</button>
+  </div>`;
+}
+function eggStep(n){ const el = document.getElementById('eggN'); el.value = Math.max(0, (parseInt(el.value)||0) + n); }
+async function saveEggs(){
+  const raw = document.getElementById('eggN').value.trim(), err = document.getElementById('eggErr');
+  if(raw==='' || !/^\d+$/.test(raw)) return err.textContent = 'Enter how many eggs.';
+  await act('log_eggs', {p_day:eggDay, p_count:parseInt(raw)}, `Saved ${raw} eggs for ${fmtD(eggDay)}`);
+}
+async function clearEggs(){ if(!confirm(`Clear the egg count for ${fmtD(eggDay)}?`)) return; await act('log_eggs', {p_day:eggDay, p_count:null}, 'Cleared'); }
+
+/* ---------- animals ---------- */
+const animalById = id => (S.animals||[]).find(a => a.id===id);
+const liveAnimals = () => (S.animals||[]).filter(a => a.active);
+const SPECIES = {sheep:'Sheep', alpaca:'Alpaca'};
+function toenailInfo(a){
+  const last = (S.toenails||[]).find(x => x.animalId===a.id);
+  if(!last) return {last:null, due:true, chip:'<span class="st pending">Never logged</span>'};
+  const ago = daysBetween(last.day, todayStr()), left = 30 - ago;
+  if(left <= 0) return {last, due:true, chip:`<span class="st denied">Due${left<0?` (${-left}d over)`:''}</span>`};
+  if(left <= 5) return {last, due:false, chip:`<span class="st pending">Due in ${left}d</span>`};
+  return {last, due:false, chip:`<span class="st approved">Due in ${left}d</span>`};
+}
+function toenailsDue(){ return liveAnimals().filter(a => { if(a.species!=='alpaca') return false; const i = toenailInfo(a); return i.last && i.due; }).length || ''; } // overdue only, not never-logged
+function animalsView(){
+  const t = todayStr(), alpacas = liveAnimals().filter(a => a.species==='alpaca');
+  const females = liveAnimals().filter(a => a.sex==='female'), whoName = id => esc(crewById(id)?.name||'someone');
+  const canDel = x => me.boss || x.by===me.id;
+  const opt = (list) => ['sheep','alpaca'].map(sp => { const l = list.filter(a => a.species===sp); return l.length ? `<optgroup label="${SPECIES[sp]}">${l.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</optgroup>` : ''; }).join('');
+  const recentNails = (S.toenails||[]).slice(0,10), recentBreed = (S.breedings||[]).slice(0,15);
+  let html = `<div class="card">
+    <h2>Alpaca toenails</h2>
+    <div class="muted small">Clip every month. Shows the last clipping for each alpaca.</div>
+    <div style="margin-top:6px">${alpacas.map(a => { const i = toenailInfo(a); return `<div class="item"><div><div class="name">${esc(a.name)}</div><div class="small muted">${i.last ? `Last clipped ${fmtD(i.last.day)} · ${daysBetween(i.last.day,t)} days ago` : 'No clipping logged yet'}</div></div>${i.chip}</div>`; }).join('')}</div>
+    <div class="req">
+      <div class="row between"><label class="f" style="margin:0">Which alpacas?</label><button class="link small" onclick="document.querySelectorAll('.nailchk').forEach(c=>c.checked=true)">Select all</button></div>
+      <div class="chips">${alpacas.map(a => `<label class="chk"><input type="checkbox" class="nailchk" value="${a.id}">${esc(a.name)}</label>`).join('')}</div>
+      <label class="f">Date clipped</label><input type="date" id="nailDay" value="${t}" max="${t}">
+      <div class="err" id="nailErr" style="margin-top:8px"></div>
+      <button class="btn block" onclick="saveNails()">Log clipping</button>
+    </div>
+    ${recentNails.length ? `<h3>Recent clippings</h3>${recentNails.map(x => `<div class="item"><div><div class="name">${esc(animalById(x.animalId)?.name||'?')} · ${fmtD(x.day)}</div><div class="small muted">Logged by ${whoName(x.by)}</div></div>${canDel(x)?`<button class="btn red sm" onclick="delLog('toenails','${x.id}')" aria-label="Delete">✕</button>`:''}</div>`).join('')}` : ''}
+  </div>
+  <div class="card">
+    <h2>Breeding</h2>
+    <div class="muted small">The last time each female was bred.</div>
+    <div style="margin-top:6px">${females.map(f => { const b = (S.breedings||[]).find(x => x.femaleId===f.id); return `<div class="item"><div><div class="name">${esc(f.name)} <span class="small muted">· ${SPECIES[f.species]}</span></div><div class="small muted">${b ? `${fmtD(b.day)} with ${esc(animalById(b.maleId)?.name||'?')} · ${daysBetween(b.day,t)} days ago` : 'No breeding logged yet'}</div></div>${b ? (b.bedded ? '<span class="st approved">Bedded down</span>' : '<span class="st pending">Didn’t bed down</span>') : ''}</div>`; }).join('')}</div>
+    <div class="req">
+      <label class="f" style="margin-top:0">Female</label><select id="brF" onchange="fillMales()"><option value="">Pick a female…</option>${opt(females)}</select>
+      <label class="f">Male</label><select id="brM"><option value="">Pick the female first</option></select>
+      <label class="f">Did they bed down?</label>
+      <div class="seg"><button id="bdY" class="${bedded===true?'on':''}" onclick="setBedded(true)">Yes</button><button id="bdN" class="${bedded===false?'on':''}" onclick="setBedded(false)">No</button></div>
+      <label class="f">Date</label><input type="date" id="brDay" value="${t}" max="${t}">
+      <div class="err" id="brErr" style="margin-top:8px"></div>
+      <button class="btn block" onclick="saveBreeding()">Log breeding</button>
+    </div>
+    ${recentBreed.length ? `<h3>Breeding log</h3>${recentBreed.map(x => `<div class="item"><div><div class="name">${fmtD(x.day)} · ${esc(animalById(x.femaleId)?.name||'?')} × ${esc(animalById(x.maleId)?.name||'?')}</div><div class="small muted">${x.bedded?'Bedded down':'Didn’t bed down'} · logged by ${whoName(x.by)}</div></div>${canDel(x)?`<button class="btn red sm" onclick="delLog('breeding','${x.id}')" aria-label="Delete">✕</button>`:''}</div>`).join('')}` : ''}
+  </div>`;
+  if(me.boss) html += `<div class="card">
+    <h2>Animals</h2>
+    <div class="muted small">The animals in the trackers above.</div>
+    <div style="margin-top:6px">${['sheep','alpaca'].map(sp => liveAnimals().filter(a => a.species===sp).map(a => `<div class="item"><div><div class="name">${esc(a.name)}</div><div class="small muted">${SPECIES[sp]} · ${a.sex==='male'?'Male':'Female'}</div></div><div class="row"><button class="btn light sm" onclick="renameAnimal('${a.id}')">Rename</button><button class="btn red sm" onclick="removeAnimal('${a.id}')" aria-label="Remove">✕</button></div></div>`).join('')).join('')}</div>
+    <div class="req">
+      <label class="f" style="margin-top:0">Add an animal</label><input type="text" id="anName" placeholder="Name" maxlength="40">
+      <div class="row" style="margin-top:10px"><select id="anSp" class="grow"><option value="alpaca">Alpaca</option><option value="sheep">Sheep</option></select><select id="anSex" class="grow"><option value="female">Female</option><option value="male">Male</option></select></div>
+      <div class="err" id="anErr" style="margin-top:8px"></div>
+      <button class="btn block" onclick="addAnimal()">Add animal</button>
+    </div>
+  </div>`;
+  return html;
+}
+function fillMales(){
+  const f = animalById(document.getElementById('brF').value), sel = document.getElementById('brM');
+  const males = f ? liveAnimals().filter(a => a.sex==='male' && a.species===f.species) : [];
+  sel.innerHTML = f ? `<option value="">Pick a male…</option>` + males.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('') : `<option value="">Pick the female first</option>`;
+}
+function setBedded(v){ bedded = v; document.getElementById('bdY').classList.toggle('on', v===true); document.getElementById('bdN').classList.toggle('on', v===false); }
+async function saveBreeding(){
+  const v = k => document.getElementById(k).value, err = document.getElementById('brErr');
+  if(!v('brF')) return err.textContent = 'Pick the female.';
+  if(!v('brM')) return err.textContent = 'Pick the male.';
+  if(bedded===null) return err.textContent = 'Did they bed down? Tap Yes or No.';
+  if(!v('brDay')) return err.textContent = 'Pick the date.';
+  const ok = await act('log_breeding', {p_female:v('brF'), p_male:v('brM'), p_bedded:bedded, p_day:v('brDay')}, 'Breeding logged');
+  if(ok) bedded = null;
+}
+async function saveNails(){
+  const ids = [...document.querySelectorAll('.nailchk:checked')].map(c => c.value), day = document.getElementById('nailDay').value, err = document.getElementById('nailErr');
+  if(!ids.length) return err.textContent = 'Pick at least one alpaca.';
+  if(!day) return err.textContent = 'Pick the date.';
+  await act('log_toenails', {p_animals:ids, p_day:day}, ids.length>1 ? `Logged ${ids.length} alpacas` : 'Clipping logged');
+}
+async function delLog(kind, id){ if(!confirm('Delete this entry?')) return; await act('delete_animal_log', {p_kind:kind, p_id:id}, 'Deleted'); }
+async function renameAnimal(id){ const a = animalById(id); const n = prompt(`New name for ${a.name}:`, a.name); if(!n || !n.trim() || n.trim()===a.name) return; await act('save_animal', {p_id:id, p_name:n.trim(), p_species:null, p_sex:null, p_active:null}, 'Renamed'); }
+async function removeAnimal(id){ const a = animalById(id); if(!confirm(`Remove ${a.name}? Their past records stay in the logs.`)) return; await act('save_animal', {p_id:id, p_name:null, p_species:null, p_sex:null, p_active:false}, `${a.name} removed`); }
+async function addAnimal(){
+  const name = document.getElementById('anName').value.trim(), err = document.getElementById('anErr');
+  if(!name) return err.textContent = 'Enter a name.';
+  await act('save_animal', {p_id:null, p_name:name, p_species:document.getElementById('anSp').value, p_sex:document.getElementById('anSex').value, p_active:null}, `${name} added`);
+}
+
 /* ---------- navigation ---------- */
 function go(v){ view=v; showForm=false; showSick=false; denyingId=null; editingCode=null; render(); window.scrollTo(0,0); }
 function pickDay(d){ selDate=d; render(); }
@@ -768,7 +947,7 @@ function toast(msg, isErr){
 
 /* ---------- start ---------- */
 async function refresh(){
-  if(!me || busy || showForm || showSick || denyingId || editingCode || view==='week' || view==='crew' || (view==='holidays' && me.boss)) return;
+  if(!me || busy || showForm || showSick || denyingId || editingCode || view==='week' || view==='crew' || view==='eggs' || view==='animals' || (view==='holidays' && me.boss)) return;
   try { await api('get_state'); render(); } catch(e){ if(e.badCode) signOut('Your code changed or was removed. Ask your boss for your code.'); }
 }
 document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible') refresh(); });
